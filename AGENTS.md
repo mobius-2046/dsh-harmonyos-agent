@@ -48,6 +48,12 @@
 - 真机回归必须用真实设备与真实工程，跑不通就如实写「未验证」，不要把没跑过的写成已验证。
 - 网络不稳时（github.com:443 常见）：push 用 `git -c credential.helper='!/tmp/gh-cred.sh'` 重试，仍不行就用 `%TEMP%\push-docs.mjs` 走 git data API，tag 走 `git/tags` + `git/refs`，Release 走 `%TEMP%\release.sh`。
 
+## 设备归属（硬约束）
+
+- 本插件的真机验证只用分配给我的那台：当前 **B = `009181a30445c91d`**。
+- **A = `009180680c438f8f` 属于另一个 agent**：不对它做 uninstall / install / deploy / run / screenshot / ui / app 等写操作，也不通过 `hdc kill`、重启服务之类手段间接影响它。
+- 需要两台才能验的项，先用 B 单台验，结论里写「另一台未验证」；B 掉线（`E001005 Device not found or connected`）就转做不需要真机的工作，不要为了凑验证去动 A。
+
 ## 不要做的事
 
 - 不要在白天顺手升级插件或改 `~/.dsh/profiles/desktop/package.json`；真要动 profile 依赖，先在计划里说明原因并等窗口。
