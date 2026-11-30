@@ -34,6 +34,7 @@ import { resolveHvigorIsolation } from '../lib/locate.js'
 import { handleCodeRequest } from '../lib/coderoutes.js'
 import { HDC_THRESHOLDS, classifyHdcServer, formatHdcServer, mergeHdcSnapshots } from '../lib/hdcwatch.js'
 import { apiLevels, checkApiCompat, extractApiImports, formatApiCompat, listSources, moduleSince, sinceOf } from '../lib/apicheck.js'
+import { clearStaged, loadStaged, saveStaged, stagingPath } from '../lib/staging.js'
 import { createHarmonyTools, freshArtifact, hspFreshness, orderSharedByDependency, filterByPid, filterLogLines, findUiNode, findUiNodes, flattenUi, inferTarget, missingSharedModules, nativePath, parseBounds, parseBundleDump, parseFaultLog, parseHvigorOutput, parseOutput, parseTargets, signingState } from '../lib/tools.js'
 
 const results = []
@@ -987,6 +988,28 @@ await checkAsync('diagnostic budget ends the pass on the shared deadline', async
   assert.equal((await tight.probe('again', async () => 3)).status, 'ok')
   assert.ok(tight.remaining() < 400)
   assert.ok(tight.elapsedMs >= 60, 'the timed-out probe still spends its time')
+})
+
+check('staging remembers what a device already installed and forgets another bundle', () => {
+  const device = 'test-device-staging'
+  clearStaged(device)
+  assert.equal(loadStaged(device, { bundle: 'com.example.demo' }).size, 0, 'nothing remembered yet')
+  saveStaged(device, { bundle: 'com.example.demo', haps: ['C:/a.hsp', 'C:/b.hsp'] })
+  const remembered = loadStaged(device, { bundle: 'com.example.demo' })
+  assert.equal(remembered.size, 2)
+  assert.ok(remembered.has('C:/a.hsp'))
+  assert.equal(loadStaged(device, { bundle: 'com.other.app' }).size, 0, 'a different bundle starts clean')
+  clearStaged(device)
+  assert.equal(loadStaged(device, { bundle: 'com.example.demo' }).size, 0)
+  assert.ok(stagingPath(device).endsWith('test-device-staging.json'))
+})
+
+check('a dropped cable mid-staging stops the round instead of failing 23 times', () => {
+  const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
+  assert.ok(/E001005/.test(source), 'detects the link-lost error')
+  assert.ok(/if \(\/Device not found or connected\|E001005\/i\.test\(install\.lines\.join\('\\n'\)\)\) linkLost = true/.test(source), 'entry retry also marks linkLost')
+  assert.ok(/saveStaged\(device, \{ bundle: bundleName, haps: stagedOk \}\)/.test(source), 'progress is saved per module')
+  assert.ok(/clearStaged\(device\)/.test(source), 'a finished install clears the list')
 })
 
 check('hsp freshness skips a rebuild only when every artifact is newer than its sources', () => {

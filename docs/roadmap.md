@@ -66,6 +66,7 @@ DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.l
   - 实测：`hsp: true` 全量重建 341s（23 个 HSP 被清空后的首次）→ 紧接着再跑 76s（跳过 assembleHsp，省 4 分 25 秒）；`run` 跳过构建时「编译：跳过（… 比源码新）」，剩余耗时主要在 1.1 GB HAP 的传输。
   - 待验证：两台设备同时在线时的 HSP 安装（B 机 USB 链路在连续传包时掉线，报 `E001005 Device not found or connected`）。
 - 还可做：把 `assembleHap` 的模块范围收窄。
+  - 2026-11-30：掉线不再白干——按设备记住已装模块，重跑只发剩下的（0.54.0）。
 
 ## 减少打开 DevEco 的次数（用户 2026-11-16 提出，按此顺序做）
 
