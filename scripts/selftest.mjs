@@ -34,7 +34,7 @@ import { resolveHvigorIsolation } from '../lib/locate.js'
 import { handleCodeRequest } from '../lib/coderoutes.js'
 import { HDC_THRESHOLDS, classifyHdcServer, formatHdcServer, mergeHdcSnapshots } from '../lib/hdcwatch.js'
 import { apiLevels, checkApiCompat, extractApiImports, formatApiCompat, listSources, moduleSince, sinceOf } from '../lib/apicheck.js'
-import { createHarmonyTools, hspFreshness, filterByPid, filterLogLines, findUiNode, findUiNodes, flattenUi, inferTarget, missingSharedModules, nativePath, parseBounds, parseBundleDump, parseFaultLog, parseHvigorOutput, parseOutput, parseTargets, signingState } from '../lib/tools.js'
+import { createHarmonyTools, freshArtifact, hspFreshness, orderSharedByDependency, filterByPid, filterLogLines, findUiNode, findUiNodes, flattenUi, inferTarget, missingSharedModules, nativePath, parseBounds, parseBundleDump, parseFaultLog, parseHvigorOutput, parseOutput, parseTargets, signingState } from '../lib/tools.js'
 
 const results = []
 // Optional: only used to parse cordis.patch.yml. Falls back to a regex check
@@ -473,6 +473,51 @@ function writeProject({ signing, certpath = 'a.cer' }) {
   ].join('\n'))
   writeFileSync(join(sandbox, 'entry', 'src', 'main', 'module.json5'), '{ "module": { "mainElement": "EntryAbility", "abilities": [{ "name": "EntryAbility" }] } }')
 }
+
+check('a fresh signed hap lets run skip hvigor, a stale one does not', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-harmony-fresh-'))
+  const out = join(dir, 'entry', 'build', 'default', 'outputs', 'default')
+  mkdirSync(join(dir, 'entry', 'src', 'main'), { recursive: true })
+  mkdirSync(out, { recursive: true })
+  writeFileSync(join(dir, 'entry', 'src', 'main', 'Index.ets'), 'let a = 1')
+  assert.equal(freshArtifact(dir), null, 'no hap means no skip')
+
+  const hap = join(out, 'entry-default-signed.hap')
+  writeFileSync(hap, 'hap')
+  const past = Date.now() / 1000 - 600
+  utimesSync(hap, past, past)
+  assert.equal(freshArtifact(dir), null, 'a hap older than its sources is stale')
+
+  const future = Date.now() / 1000 + 600
+  utimesSync(hap, future, future)
+  const fresh = freshArtifact(dir)
+  assert.ok(fresh && /signed\.hap$/.test(fresh.hap), 'a newer hap is reusable')
+})
+
+check('shared artifacts are installed dependencies first', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-harmony-order-'))
+  mkdirSync(join(dir, 'AppScope'), { recursive: true })
+  writeFileSync(join(dir, 'build-profile.json5'), JSON.stringify({
+    app: { products: [{ name: 'default' }] },
+    modules: [
+      { name: 'leaf', srcPath: './leaf' },
+      { name: 'mid', srcPath: './mid' },
+      { name: 'top', srcPath: './top' },
+    ],
+  }))
+  for (const [name, deps] of [['leaf', []], ['mid', [{ moduleName: 'leaf' }]], ['top', [{ moduleName: 'mid' }]]]) {
+    mkdirSync(join(dir, name, 'src', 'main'), { recursive: true })
+    writeFileSync(join(dir, name, 'src', 'main', 'module.json5'), JSON.stringify({
+      module: { name, type: 'shared', dependencies: deps },
+    }))
+    const out = join(dir, name, 'build', 'default', 'outputs', 'default')
+    mkdirSync(out, { recursive: true })
+    writeFileSync(join(out, `${name}-default-signed.hsp`), 'hsp')
+  }
+  const hsps = ['top', 'mid', 'leaf'].map((name) => join(dir, name, 'build', 'default', 'outputs', 'default', `${name}-default-signed.hsp`))
+  const ordered = orderSharedByDependency(hsps, dir).map((path) => path.split(join(dir))[1].split(/[\\/]/)[1])
+  assert.deepEqual(ordered, ['leaf', 'mid', 'top'])
+})
 
 check('signingState sees a configured material block', () => {
   writeProject({ signing: true })
