@@ -217,6 +217,14 @@
 - `lib/staging.js`：`loadStaged` / `saveStaged` / `clearStaged`，按 bundle 隔离，
   另一个应用共用同一根线时不会误判。
 
+## 0.57.0 — 找不到工具时，把找过的路径列出来
+
+`doctor` 原来只会说「✗ hvigorw：hvigorw.bat（deveco）」，读者不知道它找过哪、为什么没找到。现在凡是失败的 hdc / hvigorw / ohpm / java 行，都会追加一行「找过：A（运行中的服务）；B ✓（DEVECO_SDK_HOME）；C（PATH）」，勾表示那个文件真实存在。
+
+- 新增 `explainResolution(kind, { projectDir })`（`lib/locate.js`，导出）：按解析顺序返回 `{resolved, source, searched:[{path, exists, note}]}`。
+- `doctor` 只对非 ok/skipped 的行追加解释，解释本身失败不影响报告（try/catch 吞掉）。
+- 实测：四个工具的候选数 16 / 14 / 13 / 13（hdc 命中 `server`、hvigorw 命中 `deveco`、java 命中 `jbr`）；本机 `doctor` 仍是 9 项 ✓（没有失败行可以触发展示）。
+
 ## 0.56.0 — run 崩溃时附上故障日志
 
 以前 `harmony run` 只在日志里认出「有崩溃信号」，然后要靠模型再敲一次 `crash` 才知道为什么崩。现在崩溃的那一台会自动多走一次 hdc：取 `/data/log/faultlog/faultlogger` 里最新的、属于这个包的 jscrash/cppcrash/appfreeze，摘要出进程、原因和前 5 帧栈，写进同一条结论里。

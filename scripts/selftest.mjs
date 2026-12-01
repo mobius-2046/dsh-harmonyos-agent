@@ -32,7 +32,7 @@ import { checkReadOnlySql, formatRows } from '../lib/db.js'
 import { formatTraceSummary, parseTraceLine, summarizeTrace } from '../lib/trace.js'
 import { formatAssertRow } from '../lib/uiassert.js'
 import { findSymbols, insideRoot, listTree, readSource } from '../lib/codewatch.js'
-import { resolveHvigorIsolation } from '../lib/locate.js'
+import { explainResolution, resolveHvigorIsolation } from '../lib/locate.js'
 import { handleCodeRequest } from '../lib/coderoutes.js'
 import { HDC_THRESHOLDS, classifyHdcServer, formatHdcServer, mergeHdcSnapshots } from '../lib/hdcwatch.js'
 import { apiLevels, checkApiCompat, extractApiImports, formatApiCompat, listSources, moduleSince, sinceOf } from '../lib/apicheck.js'
@@ -1666,6 +1666,17 @@ check('a crashed run pulls the faultlogger report, not just the log lines', () =
   assert.match(source, /if \(crashedAny\) \{/, 'only after a crash signal')
   assert.match(source, /崩溃日志：\$\{report\.file\}/, 'summary names the report file')
   assert.match(source, /crashes,$/m, 'data.crashes is returned')
+})
+check('a failed lookup explains the order it searched', () => {
+  // "not found" without the search order sends the reader into this file.
+  for (const kind of ['hdc', 'hvigorw', 'ohpm', 'java']) {
+    const how = explainResolution(kind, { projectDir: process.cwd() })
+    assert.ok(how.searched.length >= 2, `${kind}: at least two candidates`)
+    assert.ok(how.searched.some((item) => typeof item.exists === 'boolean'), `${kind}: existence is reported`)
+    assert.equal(typeof how.source, 'string')
+  }
+  const withProject = explainResolution('hvigorw', { projectDir: 'D:/nowhere' })
+  assert.ok(withProject.searched.some((item) => item.note.includes('工程根目录')))
 })
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {
