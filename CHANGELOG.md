@@ -217,6 +217,21 @@
 - `lib/staging.js`：`loadStaged` / `saveStaged` / `clearStaged`，按 bundle 隔离，
   另一个应用共用同一根线时不会误判。
 
+## 0.58.1 — 补上 `op=tables` 的枚举
+
+0.58.0 写了 `tables` 的实现，却忘了把它加进工具 schema 的 `op` 枚举：参数校验会先把它挡掉，模型看到的仍是「不支持的 op」。0.58.1 只改这一处，另外把 `db` 的参数说明补上 `op=tables`。
+
+- 教训：新增 `op` 值要同时改三处——分支判断、schema 枚举、参数说明；只改前两处时用例仍然全绿（单测直接调实现，绕过了 schema）。
+
+## 0.58.0 — `db op=tables`：先看清有什么表
+
+到新库先手写 `select name from sqlite_master where type='table'` 是每次都重复的动作，而且忘了引号就报错。现在一条命令给表清单、每张表的行数与列数。
+
+- `lib/db.js` 新增 `describeDatabase({ file, maxTables })`：按名排序列出用户表（跳过 `sqlite_*`），逐表 `count(*)` 与 `pragma_table_info` 计数，单表失败只让该行为「行数未知」。
+- `db` 的 `op` 增加 `tables`；多库时仍要求 `remote` 指定，与 `query` 同一套拉取逻辑。
+- 真机：`USER.db` → 「3 张表 / DEPT 0 行 · 7 列 / JOB 0 行 · 4 列 / USER 0 行 · 31 列」，并提示看结构的 `pragma table_info` 写法。
+- 自测 124/124（新建临时库验证行数、列数与空表）。
+
 ## 0.57.0 — 找不到工具时，把找过的路径列出来
 
 `doctor` 原来只会说「✗ hvigorw：hvigorw.bat（deveco）」，读者不知道它找过哪、为什么没找到。现在凡是失败的 hdc / hvigorw / ohpm / java 行，都会追加一行「找过：A（运行中的服务）；B ✓（DEVECO_SDK_HOME）；C（PATH）」，勾表示那个文件真实存在。

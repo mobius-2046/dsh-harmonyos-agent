@@ -28,7 +28,7 @@ import { attributeFailure } from '../lib/attribute.js'
 import { formatAssertMatrixRow, formatMatrixRow, parseAssertMatrix, parseDeviceMatrix } from '../lib/devicematrix.js'
 import { formatLogSummary, parseLogLine, summarizeLogs } from '../lib/logsummary.js'
 import { formatBytes, formatEntry, parseDuKb, parseLsListing } from '../lib/remotefs.js'
-import { checkReadOnlySql, formatRows } from '../lib/db.js'
+import { checkReadOnlySql, describeDatabase, formatRows } from '../lib/db.js'
 import { formatTraceSummary, parseTraceLine, summarizeTrace } from '../lib/trace.js'
 import { formatAssertRow } from '../lib/uiassert.js'
 import { findSymbols, insideRoot, listTree, readSource } from '../lib/codewatch.js'
@@ -1317,7 +1317,7 @@ check('db action lists and queries with a sql parameter', () => {
   const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
   const dbSource = readFileSync(new URL('../lib/db.js', import.meta.url), 'utf8')
   assert.ok(dbSource.includes('readOnly: true'), 'sqlite is opened read-only')
-  assert.ok(source.includes("import { checkReadOnlySql, formatRows, queryDatabase } from './db.js'"))
+  assert.ok(source.includes("import { checkReadOnlySql, describeDatabase, formatRows, queryDatabase } from './db.js'"))
 })
 
 check('parseTraceLine reads comm, pid, cpu, timestamp and event', () => {
@@ -1677,6 +1677,24 @@ check('a failed lookup explains the order it searched', () => {
   }
   const withProject = explainResolution('hvigorw', { projectDir: 'D:/nowhere' })
   assert.ok(withProject.searched.some((item) => item.note.includes('工程根目录')))
+})
+check('describeDatabase counts rows and columns per table', async () => {
+  const { DatabaseSync } = await import('node:sqlite')
+  const dir = mkdtempSync(join(tmpdir(), 'harmony-dbdesc-'))
+  const file = join(dir, 'demo.db')
+  const db = new DatabaseSync(file)
+  db.exec('create table people (id integer primary key, name text, age integer)')
+  db.exec("insert into people (name, age) values ('a', 1), ('b', 2)")
+  db.exec('create table empty_one (x text)')
+  db.close()
+  const described = await describeDatabase({ file })
+  assert.equal(described.ok, true)
+  assert.deepEqual(described.tables.map((table) => table.name), ['empty_one', 'people'])
+  assert.equal(described.tables.find((table) => table.name === 'people').rows, 2)
+  assert.equal(described.tables.find((table) => table.name === 'people').columns, 3)
+  assert.equal(described.tables.find((table) => table.name === 'empty_one').rows, 0)
+  assert.match(described.summary, /2 张表/)
+  rmSync(dir, { recursive: true, force: true })
 })
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {
