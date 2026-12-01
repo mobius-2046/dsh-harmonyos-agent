@@ -1696,6 +1696,17 @@ check('describeDatabase counts rows and columns per table', async () => {
   assert.match(described.summary, /2 张表/)
   rmSync(dir, { recursive: true, force: true })
 })
+check('a file:line in a log line becomes a jump target', () => {
+  // The panel cannot switch panels itself; it records the spot and the code
+  // panel picks it up. Guard both ends of that hand-off.
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(source, /const SOURCE_REF_RE = \//, 'source reference pattern exists')
+  assert.match(source, /\.\(\?:ets\|ts\|tsx\|js\|json5\?\)/, 'pattern covers the extensions HarmonyOS logs print')
+  assert.match(source, /function sourceRefsIn\(/, 'extractor exists')
+  assert.match(source, /localStorage\.setItem\(CODE_JUMP_KEY/, 'clicking a reference remembers it')
+  assert.match(source, /localStorage\.getItem\(CODE_JUMP_KEY\)/, 'the code panel reads it back')
+  assert.match(source, /className: 'hl-src'/, 'the reference renders as a control')
+})
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {
   console.log(`${result.ok ? 'ok  ' : 'FAIL'}  ${result.name}${result.ok ? '' : `\n      ${result.error}`}`)

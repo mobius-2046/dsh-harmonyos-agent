@@ -271,6 +271,7 @@ window.__ModuleLoader__.load({
       'foot.shown': '显示 {n} 条',
       'foot.retained': '{n} 条已保留',
       devicesEntry: '鸿蒙设备',
+      jumpSaved: '已记下位置：{path}:{line}，打开代码面板即跳过去',
       devicesLabel: '鸿蒙',
       devicesTitle: '设备',
       devicesCount: '{n} 台在线',
@@ -391,6 +392,7 @@ window.__ModuleLoader__.load({
       'foot.shown': '{n} shown',
       'foot.retained': '{n} retained',
       devicesEntry: 'HarmonyOS devices',
+      jumpSaved: 'Saved {path}:{line} — the code panel opens there',
       devicesLabel: 'HarmonyOS',
       devicesTitle: 'Devices',
       devicesCount: '{n} online',
@@ -605,6 +607,9 @@ window.__ModuleLoader__.load({
       ".cd-item[data-active=true]{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-brand-primary)}",
       ".cd-view{flex:1;display:flex;flex-direction:column;min-width:0}",
       ".cd-path{padding:5px 10px;border-bottom:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".hl-src{padding:0;border:0;background:none;color:var(--dsw-alias-brand-primary);font:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}",
+      ".hl-src:hover{text-decoration-style:solid}",
+      ".hl-jump{padding:4px 10px;font-size:11.5px;color:var(--dsw-alias-label-secondary);border-top:1px solid var(--dsw-alias-border-l1)}",
       ".cd-code{flex:1;margin:0;padding:10px 12px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:18px;color:var(--dsw-alias-label-primary);white-space:pre}",
       ".cd-hint{padding:16px;color:var(--dsw-alias-label-secondary);line-height:20px}",
       ".cd-error{padding:10px 12px;color:var(--dsw-alias-state-error-primary);line-height:19px}",
@@ -688,6 +693,7 @@ window.__ModuleLoader__.load({
       const [entries, setEntries] = React.useState([])
       const [truncated, setTruncated] = React.useState(false)
       const [openPath, setOpenPath] = React.useState('')
+      const [jumpLine, setJumpLine] = React.useState(0)
       const [file, setFile] = React.useState(null)
       const [query, setQuery] = React.useState('')
       const [symbols, setSymbols] = React.useState([])
@@ -732,6 +738,37 @@ window.__ModuleLoader__.load({
         }
       }, [root])
 
+      // A jump recorded by the log panel: open that file next time this panel is
+      // shown. The root is derived from the path hvigor printed, so the reader
+      // does not have to paste the project path again.
+      React.useEffect(() => {
+        let pending = null
+        try {
+          const raw = localStorage.getItem(CODE_JUMP_KEY)
+          if (raw !== null) pending = JSON.parse(raw)
+        } catch {
+          pending = null
+        }
+        if (pending === null || typeof pending.path !== 'string') return
+        try {
+          localStorage.removeItem(CODE_JUMP_KEY)
+        } catch {
+          // private mode: the entry stays, the jump still happens this once
+        }
+        const normalized = pending.path.replace(/\\/g, '/')
+        const cut = normalized.search(/\/(?:entry|AppScope|features?|common|samples)\//i)
+        const nextRoot = cut > 0 ? normalized.slice(0, cut) : root.trim()
+        const rel = cut > 0 ? normalized.slice(cut + 1) : normalized
+        if (nextRoot !== '') setRoot(nextRoot)
+        setJumpLine(Number(pending.line) || 0)
+        const target = rel
+        setOpenPath(target)
+        setFile(null)
+        fetch(`${CODES_API}?op=file&root=${encodeURIComponent(nextRoot)}&path=${encodeURIComponent(target)}`)
+          .then((response) => response.json())
+          .then((body) => setFile(body.ok === true ? body : { ok: false, error: body.error ?? 'HTTP ' + response.status }))
+          .catch((failure) => setFile({ ok: false, error: failure instanceof Error ? failure.message : String(failure) }))
+      }, [])
       const find = React.useCallback(async () => {
         const needle = query.trim()
         if (needle === '') {
@@ -809,7 +846,7 @@ window.__ModuleLoader__.load({
                 }, entry.dir ? `${entry.name}/` : entry.name))),
             h('div', { className: 'cd-view' },
               openPath === '' ? h('div', { className: 'cd-hint' }, t('codeHint')) : null,
-              openPath === '' ? null : h('div', { className: 'cd-path' }, openPath),
+              openPath === '' ? null : h('div', { className: 'cd-path' }, jumpLine > 0 ? `${openPath}:${jumpLine}` : openPath),
               file === null || openPath === '' ? null : file.ok === true
                 ? h('pre', { className: 'cd-code' }, file.truncated ? `${file.text}\n\n… (${t('codeTooLarge')})` : file.text)
                 : h('div', { className: 'cd-error' }, file.error),
@@ -848,6 +885,13 @@ window.__ModuleLoader__.load({
       const [fontSize, setFontSize] = React.useState(readFontSize)
       const [status, setStatus] = React.useState('idle')
       const [error, setError] = React.useState('')
+      // Clicking a file:line in a log cannot switch panels on its own (the host
+      // owns panel selection), so it remembers the spot and says where it went.
+      const [jumpHint, setJumpHint] = React.useState('')
+      const openSource = React.useCallback((ref) => {
+        rememberJump(ref)
+        setJumpHint(t('jumpSaved', { path: ref.path, line: ref.line }))
+      }, [t])
       const [lines, setLines] = React.useState([])
       const [total, setTotal] = React.useState(0)
       const [attempt, setAttempt] = React.useState(0)
@@ -1621,8 +1665,10 @@ window.__ModuleLoader__.load({
           regex: searchRegex,
           active: activeMatch,
           base: startById.get(row.id) ?? 0,
+          onOpenSource: openSource,
         })),
       ),
+      jumpHint === '' ? null : h('div', { className: 'hl-jump' }, jumpHint),
       h('footer', { className: 'hl-foot' },
         h('span', { className: error === '' ? undefined : 'hl-foot-error' }, error === '' ? t('foot.retained', { n: lines.length }) : error),
         autoScroll
@@ -1639,6 +1685,40 @@ window.__ModuleLoader__.load({
      * @param {object} props row, view mode, search regex, active index, base index.
      * @returns {object}
      */
+    // A log line that names a source position ("Index.ets:42:9", and the
+    // absolute paths hvigor prints) is the one place a reader wants to jump.
+    const SOURCE_REF_RE = /((?:[A-Za-z]:)?[A-Za-z0-9_@./\\-]*[\w-]+\.(?:ets|ts|tsx|js|json5?)):(\d{1,5})(?::(\d{1,3}))?/g
+    const CODE_JUMP_KEY = 'harmony.code.jump'
+
+    /**
+     * Source positions mentioned by one log message.
+     * @param {string} text message body.
+     * @returns {{path: string, line: number, column: number|null, index: number}[]}
+     */
+    function sourceRefsIn(text) {
+      const found = []
+      SOURCE_REF_RE.lastIndex = 0
+      let match
+      while ((match = SOURCE_REF_RE.exec(String(text ?? ''))) !== null) {
+        found.push({ path: match[1], line: Number(match[2]), column: match[3] ? Number(match[3]) : null, index: match.index })
+        if (found.length > 8) break
+      }
+      return found
+    }
+
+    /**
+     * Remember a position so the code panel opens there next time it is shown.
+     * @param {{path: string, line: number}} ref position.
+     * @returns {void}
+     */
+    function rememberJump(ref) {
+      try {
+        localStorage.setItem(CODE_JUMP_KEY, JSON.stringify({ path: ref.path, line: ref.line, at: Date.now() }))
+      } catch {
+        // private mode: the jump is a convenience, not state we must keep
+      }
+    }
+
     function Row(props) {
       const { row, compact, regex, active, base } = props
       let occurrence = base
@@ -1666,6 +1746,30 @@ window.__ModuleLoader__.load({
         }
       }
       if (last < row.message.length) parts.push(row.message.slice(last))
+
+      // Without an active search the message is still worth splitting: hvigor
+      // and crash logs name a file and a line, and that is the one thing a
+      // reader wants to click.
+      let messageParts = parts
+      if (regex === null && typeof props.onOpenSource === 'function') {
+        const refs = sourceRefsIn(row.message)
+        if (refs.length > 0) {
+          messageParts = []
+          let cursor = 0
+          refs.forEach((ref, index) => {
+            if (ref.index > cursor) messageParts.push(row.message.slice(cursor, ref.index))
+            messageParts.push(h('button', {
+              key: `src${index}`,
+              className: 'hl-src',
+              type: 'button',
+              title: `${ref.path}:${ref.line}`,
+              onClick: () => props.onOpenSource(ref),
+            }, ref.text))
+            cursor = ref.index + ref.text.length
+          })
+          if (cursor < row.message.length) messageParts.push(row.message.slice(cursor))
+        }
+      }
 
       const level = row.level === '' ? 'C' : row.level
       const tagText = row.tag === '' ? '' : `${row.domain}/${row.tag}`

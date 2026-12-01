@@ -217,6 +217,15 @@
 - `lib/staging.js`：`loadStaged` / `saveStaged` / `clearStaged`，按 bundle 隔离，
   另一个应用共用同一根线时不会误判。
 
+## 0.59.0 — 日志里的 `文件:行` 可以点了
+
+构建与崩溃日志里到处是 `entry/src/main/ets/pages/Index.ets:42:9`，以前只能肉眼记住再自己去面板里翻。现在日志面板会把它们渲染成可点的引用：点一下记下位置，切到代码面板就自动打开那个文件（路径前缀会从 hvigor 打印的绝对路径里推出来，不用重新粘工程目录）。
+
+- `client.js` 新增 `SOURCE_REF_RE` / `sourceRefsIn()` / `rememberJump()`；`Row` 在**没有搜索**时（有搜索时高亮优先）把引用拆出来渲染成 `.hl-src` 按钮。
+- 点击后写 `localStorage['harmony.code.jump'] = {path, line, at}`，页脚提示「已记下位置：path:line，打开代码面板即跳过去」。
+- `CodePage` 挂载时读这条记录：从路径里切出工程根（`/entry/`、`/AppScope/`、`/features/`、`/common/`、`/samples/` 之前的部分），直接拉文件并把标题显示成 `path:line`。
+- 客户端改动：需要重启 Harness 才能看到；自测 125/125（新增一条覆盖两端接力的源码级断言）。
+
 ## 0.58.1 — 补上 `op=tables` 的枚举
 
 0.58.0 写了 `tables` 的实现，却忘了把它加进工具 schema 的 `op` 枚举：参数校验会先把它挡掉，模型看到的仍是「不支持的 op」。0.58.1 只改这一处，另外把 `db` 的参数说明补上 `op=tables`。
