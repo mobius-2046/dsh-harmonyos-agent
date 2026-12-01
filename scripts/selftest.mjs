@@ -1657,6 +1657,16 @@ check('doc search hits carry a path relative to their root, and locate matches n
   const none = locateDocs({ dirs: [root], name: 'nothing-like-this' })
   assert.equal(none.hits.length, 0)
 })
+check('a crashed run pulls the faultlogger report, not just the log lines', () => {
+  // "the process died" is the symptom; the report explains it. Guard the wiring
+  // so a refactor cannot quietly drop the second hdc call.
+  const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
+  assert.match(source, /async function newestFaultLog\(/, 'newestFaultLog helper exists')
+  assert.match(source, /await newestFaultLog\(exec, entry\.device, entry\.bundleName\)/, 'run asks for the report of the device that crashed')
+  assert.match(source, /if \(crashedAny\) \{/, 'only after a crash signal')
+  assert.match(source, /崩溃日志：\$\{report\.file\}/, 'summary names the report file')
+  assert.match(source, /crashes,$/m, 'data.crashes is returned')
+})
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {
   console.log(`${result.ok ? 'ok  ' : 'FAIL'}  ${result.name}${result.ok ? '' : `\n      ${result.error}`}`)

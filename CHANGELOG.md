@@ -217,6 +217,14 @@
 - `lib/staging.js`：`loadStaged` / `saveStaged` / `clearStaged`，按 bundle 隔离，
   另一个应用共用同一根线时不会误判。
 
+## 0.56.0 — run 崩溃时附上故障日志
+
+以前 `harmony run` 只在日志里认出「有崩溃信号」，然后要靠模型再敲一次 `crash` 才知道为什么崩。现在崩溃的那一台会自动多走一次 hdc：取 `/data/log/faultlog/faultlogger` 里最新的、属于这个包的 jscrash/cppcrash/appfreeze，摘要出进程、原因和前 5 帧栈，写进同一条结论里。
+
+- 新增 `newestFaultLog(exec, device, bundleName)`（导出，可单独调用）。
+- `run` 的 `data.crashes` 返回每台的崩溃报告；没有匹配的日志时如实说没有，不编。
+- 真机验证：对 B 机调用该函数取到 `cppcrash-hilogd-1036-20261201093550128.log`（SIGSEGV，11 帧）；`run` 的自动附带路径需要真实崩溃才会触发，本轮未触发。
+
 ## 0.55.0 — 2026-12-01
 
 - **`hsp: true` 不再全量重建**：先算出哪些 shared 模块的源码比产物新，只对变化的模块跑
