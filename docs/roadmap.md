@@ -152,7 +152,7 @@ DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.l
   替代做法（做一次就够）：README 里贴一段 `harmony run` 的**真实输出**——编译耗时、装到哪台、启动结果、日志里出现什么，一条不美化；「想验证自己的机器能不能编」指向 `samples/hello-app`（10 秒出 unsigned HAP）。
 - **CI**：hvigor 构建依赖本地 DevEco SDK，托管机器上没有；只能跑纯逻辑自测（现有 33 项里约一半可脱离真机）。
 
-- 桌面 UI 自动化（操作 DevEco 界面补自动签名等）：2026-12-01 讨论后**不做**。理由：IDE 无远程控制接口，只能靠 UIA，画布读不到、随版本漂移、会抢焦点；签名走 `hvigorw` + `build-profile.json5` 已经够用。
+- 桌面 UI 自动化（操作 DevEco 界面补自动签名等）：2026-12-01 讨论后**不做**；同日把前置装好了但**未授权**：`uv 0.13.10`（Python311\Scripts，已在 PATH）、`%APPDATA%\uv\uv.toml` 指向清华源、`windows-mcp 0.9.0`（`%USERPROFILE%\.local\bin\windows-mcp.exe`）。启用步骤：Settings → Desktop 安装桥 → 输入框左上角 Computer Use 开关。理由：IDE 无远程控制接口，只能靠 UIA，画布读不到、随版本漂移、会抢焦点；签名走 `hvigorw` + `build-profile.json5` 已经够用。
 
 ## 已交付
 
