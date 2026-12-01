@@ -84,6 +84,8 @@ DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.l
 
 ## 构建速度（2026-11-18）
 
+- 2026-12-01：`hsp: true` 按模块增量（0.55.0）——改一个模块 87 s、全 fresh 74 s、全量 341 s。
+
 - 已交付 0.39.1：默认共用 `~/.hvigor`，只有不可写才隔离。实测 `build module=entry` 77s（共用）/ 87s（隔离）/ 127s（隔离+冷启动）、`compile` 45s。
 - 已做（0.51.0）：`hsp: true` 先比对 shared 模块产物与源码 mtime，产物全部更新则跳过 `assembleHsp`（`clean: true` 强制重建）。
 - 已做（0.53.0）：`run` 在产物比源码新时跳过 hvigor，直接装机+拉起+抓日志（`clean: true` 强制重建）；HSP 按 `module.json5` 的 dependencies 拓扑排序安装，不再每个模块先失败一次；设备掉线（`E001005`）立刻停止预装；设备上残留旧版本（`9568284`）自动卸同包再装。

@@ -9,6 +9,8 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, existsSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+
+const fsUtimes = (file, ms) => utimesSync(file, new Date(ms), new Date(ms))
 import { join } from 'node:path'
 import { apply, SKILLS } from '../index.js'
 import { harmonyPreset } from '../lib/preset.js'
@@ -35,7 +37,7 @@ import { handleCodeRequest } from '../lib/coderoutes.js'
 import { HDC_THRESHOLDS, classifyHdcServer, formatHdcServer, mergeHdcSnapshots } from '../lib/hdcwatch.js'
 import { apiLevels, checkApiCompat, extractApiImports, formatApiCompat, listSources, moduleSince, sinceOf } from '../lib/apicheck.js'
 import { clearStaged, loadStaged, saveStaged, stagingPath } from '../lib/staging.js'
-import { createHarmonyTools, freshArtifact, hspFreshness, orderSharedByDependency, filterByPid, filterLogLines, findUiNode, findUiNodes, flattenUi, inferTarget, missingSharedModules, nativePath, parseBounds, parseBundleDump, parseFaultLog, parseHvigorOutput, parseOutput, parseTargets, signingState } from '../lib/tools.js'
+import { createHarmonyTools, freshArtifact, hspFreshness, staleSharedModules, orderSharedByDependency, filterByPid, filterLogLines, findUiNode, findUiNodes, flattenUi, inferTarget, missingSharedModules, nativePath, parseBounds, parseBundleDump, parseFaultLog, parseHvigorOutput, parseOutput, parseTargets, signingState } from '../lib/tools.js'
 
 const results = []
 // Optional: only used to parse cordis.patch.yml. Falls back to a regex check
@@ -1010,6 +1012,51 @@ check('a dropped cable mid-staging stops the round instead of failing 23 times',
   assert.ok(/if \(\/Device not found or connected\|E001005\/i\.test\(install\.lines\.join\('\\n'\)\)\) linkLost = true/.test(source), 'entry retry also marks linkLost')
   assert.ok(/saveStaged\(device, \{ bundle: bundleName, haps: stagedOk \}\)/.test(source), 'progress is saved per module')
   assert.ok(/clearStaged\(device\)/.test(source), 'a finished install clears the list')
+})
+
+check('staleSharedModules names only the modules whose sources moved', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-hsp-stale-'))
+  try {
+    const makeModule = (name, sourceMs, artifactMs) => {
+      const moduleDir = join(dir, name)
+      mkdirSync(join(moduleDir, 'src/main'), { recursive: true })
+      const moduleJson = join(moduleDir, 'src/main/module.json5')
+      writeFileSync(moduleJson, JSON.stringify({ module: { name, type: 'shared' } }))
+      const outputDir = join(moduleDir, 'build/default/outputs/default')
+      mkdirSync(outputDir, { recursive: true })
+      const artifact = join(outputDir, `${name}-default-signed.hsp`)
+      writeFileSync(artifact, 'hsp')
+      if (sourceMs !== null) fsUtimes(moduleJson, sourceMs)
+      fsUtimes(artifact, artifactMs)
+    }
+    makeModule('changed', Date.now(), Date.now() - 60_000)
+    makeModule('quiet', Date.now(), Date.now() + 60_000)
+    writeFileSync(join(dir, 'build-profile.json5'), JSON.stringify({
+      app: { products: [{ name: 'default' }] },
+      modules: [
+        { name: 'changed', srcPath: './changed', targets: [{ name: 'default' }] },
+        { name: 'quiet', srcPath: './quiet', targets: [{ name: 'default' }] },
+      ],
+    }))
+    const stale = staleSharedModules(dir)
+    assert.equal(stale.modules, 2)
+    assert.deepEqual(stale.stale.map((item) => item.name), ['changed'])
+    assert.equal(stale.stale[0].reason, 'source-newer')
+    assert.deepEqual(stale.fresh, ['quiet'])
+
+    rmSync(join(dir, 'quiet/build'), { recursive: true, force: true })
+    const missing = staleSharedModules(dir)
+    assert.equal(missing.stale.find((item) => item.name === 'quiet').reason, 'missing')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+check('build rebuilds only the stale shared modules and reports the count', () => {
+  const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
+  assert.ok(/staleSharedModules\(projectDir\)/.test(source), 'build consults the stale set')
+  assert.ok(/stale\.stale\.length < stale\.modules/.test(source), 'partial path is guarded by the count')
+  assert.ok(/只重建了 \$\{done\.length\}/.test(source), 'summary states how many were rebuilt')
 })
 
 check('hsp freshness skips a rebuild only when every artifact is newer than its sources', () => {

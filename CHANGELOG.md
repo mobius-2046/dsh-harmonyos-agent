@@ -217,6 +217,15 @@
 - `lib/staging.js`：`loadStaged` / `saveStaged` / `clearStaged`，按 bundle 隔离，
   另一个应用共用同一根线时不会误判。
 
+## 0.55.0 — 2026-12-01
+
+- **`hsp: true` 不再全量重建**：先算出哪些 shared 模块的源码比产物新，只对变化的模块跑
+  `assembleHsp -p module=<name>@default`，其余复用。实测同一工程：全量 341 s → 改一个模块 87 s
+  → 什么都没改 74 s（只剩 entry 的 `assembleHap`）。
+- 产物齐全时（0.51.0 的行为）继续整段跳过；`clean: true` 仍然全量。
+- 新增 `staleSharedModules(projectDir)`：按模块给出 `missing` / `source-newer`，与
+  `hspFreshness` 共用同一套声明与产物识别。
+
 # Changelog
 
 只记会影响使用方式的变化。实现细节与踩坑记录在 `docs/design-notes.md`。
