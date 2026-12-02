@@ -200,7 +200,7 @@ DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.l
 
 **改动面**：`client.js`（把 `LogsPage` 的内容抽成可复用组件，右栏与 `main` 两个入口共用）、`cordis.patch.yml` 是否需要新槽位权限（注册时校验）、`package.json` 版本、README 界面一节、自测加「右侧栏注册存在」的源码断言。`main.harmony-logs` 保留，作为全屏看日志的入口。
 
-## 设置页（Host 侧 0.60.0 已交付；客户端待做）：把散落在命令参数里的东西收进设置（用户 2026-12-02 提出，参考 dsh-bloom-theme）
+## 设置页（0.60.0 Host + 0.61.0 客户端已交付；P1 项见下）：把散落在命令参数里的东西收进设置（用户 2026-12-02 提出，参考 dsh-bloom-theme）
 
 借鉴对象是已装的 `dsh-bloom-theme`（`src/settings.ts` + `src/detail.ts`）：它把下拉里塞不下的细节收进
 `settings.section`，一个 id 同时注册 `settings.section` 与 `settings.section.icon`，页内用「组标题 + 行 + 右侧控件」

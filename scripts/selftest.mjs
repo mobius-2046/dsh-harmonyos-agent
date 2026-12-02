@@ -1795,6 +1795,16 @@ check('saved preferences fill only what the call left empty', () => {
   assert.match(tools, /view: args\.view \?\? prefs\.logsView/, 'log view preference is only a default')
   assert.match(tools, /const saved = preferences\(\)\.projectDir/, 'project root preference is consulted')
 })
+check('client ships a settings section that saves the same preferences', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(source, /const SETTINGS_API = '\/api\/harmony\/settings'/, 'the page talks to the settings route')
+  assert.match(source, /name: 'settings\.section'/, 'it is a settings row, not another panel')
+  assert.match(source, /id: 'harmony-settings'/, 'stable id so the row survives reloads')
+  assert.match(source, /method: 'POST'/, 'the page can write')
+  assert.match(source, /settingsLink|hs-link/, 'footer links render')
+  // No credential fields may creep back into this page (0.33.0 removed them).
+  assert.equal(/type=\{?'?password'\)?/.test(source), false, 'settings page has no password input')
+})
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {
   console.log(`${result.ok ? 'ok  ' : 'FAIL'}  ${result.name}${result.ok ? '' : `\n      ${result.error}`}`)

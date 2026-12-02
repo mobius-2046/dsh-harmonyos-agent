@@ -7,6 +7,8 @@ window.__ModuleLoader__.load({
     /** The id shared by the sidebar entry and the main panel it opens. */
     const PANEL_ID = 'harmony-logs'
     const CODES_API = '/api/harmony/code'
+    /** Preferences route registered by lib/settingsroutes.js. */
+    const SETTINGS_API = '/api/harmony/settings'
     const CODE_ROOT_KEY = 'harmony.code.root'
     /** Dictionary namespace owned by this plugin. */
     const NS = 'harmonyLogs'
@@ -300,6 +302,38 @@ window.__ModuleLoader__.load({
       codeFind: '找符号',
       codeFindHint: '输入类名或函数名，回车搜索',
       codeNoSymbols: '没有匹配的声明',
+      settingsNav: 'HarmonyOS',
+      settingsTitle: 'HarmonyOS 设置',
+      settingsIntro: '这里只存「下次调用没写就用它」的默认值；每次调用里明确写的参数仍然优先。',
+      settingsSave: '保存',
+      settingsSaving: '保存中…',
+      settingsSaved: '已保存，下一次调用开始生效',
+      settingsSaveFailed: '保存失败',
+      settingsLoadFailed: '读取设置失败',
+      settingsLoading: '读取中…',
+      settingsFile: '设置文件',
+      settingsGroupProject: '工程',
+      settingsProjectDir: '默认工程目录',
+      settingsProjectDirHint: '不带 projectDir 的调用都从这里开始找 build-profile.json5',
+      settingsApiSdkRoot: 'SDK 类型定义目录',
+      settingsApiSdkRootHint: 'docs op=api 与 op=compat 用它对 @since 与 API 级别',
+      settingsGroupBuild: '构建',
+      settingsHvigorCache: 'hvigor 缓存',
+      settingsHvigorCacheHint: 'auto 与 DevEco 共用（更快）；隔离要冷启动，多花 15–40 秒',
+      settingsBuildTimeout: '构建超时（分钟）',
+      settingsBuildTimeoutHint: '默认 10 分钟；一次构建更久时改这里，不必每次加参数',
+      settingsGroupLogs: '日志',
+      settingsLogsSeconds: '默认抓取窗口（秒）',
+      settingsLogsSecondsHint: 'logs 与 run 不带 seconds 时用它',
+      settingsLogsView: '默认视图',
+      settingsLogsViewHint: 'summary 折叠重复并列出错误；raw 给原文',
+      settingsOption_hvigorCache_auto: 'auto（推荐）',
+      settingsOption_hvigorCache_shared: 'shared（总是共用）',
+      settingsOption_hvigorCache_isolated: 'isolated（总是隔离）',
+      settingsOption_logsView_summary: 'summary（摘要）',
+      settingsOption_logsView_raw: 'raw（原文）',
+      settingsChangelog: '更新日志',
+      settingsIssues: '提交问题',
     }
 
     const en = {
@@ -421,6 +455,38 @@ window.__ModuleLoader__.load({
       codeFind: 'Find symbol',
       codeFindHint: 'Type a class or function name, then Enter',
       codeNoSymbols: 'No matching declaration',
+      settingsNav: 'HarmonyOS',
+      settingsTitle: 'HarmonyOS settings',
+      settingsIntro: 'Only defaults for calls that leave a value out. Anything you pass explicitly still wins.',
+      settingsSave: 'Save',
+      settingsSaving: 'Saving…',
+      settingsSaved: 'Saved — applies to the next call',
+      settingsSaveFailed: 'Could not save',
+      settingsLoadFailed: 'Could not load settings',
+      settingsLoading: 'Loading…',
+      settingsFile: 'Settings file',
+      settingsGroupProject: 'Project',
+      settingsProjectDir: 'Default project directory',
+      settingsProjectDirHint: 'Calls without projectDir start looking for build-profile.json5 here',
+      settingsApiSdkRoot: 'SDK type definitions',
+      settingsApiSdkRootHint: 'Used by docs op=api and op=compat to answer @since and API level',
+      settingsGroupBuild: 'Build',
+      settingsHvigorCache: 'hvigor cache',
+      settingsHvigorCacheHint: 'auto shares with DevEco (faster); isolating starts cold and costs 15–40 s',
+      settingsBuildTimeout: 'Build timeout (minutes)',
+      settingsBuildTimeoutHint: 'Default 10. Raise it here instead of passing timeoutMs every time.',
+      settingsGroupLogs: 'Logs',
+      settingsLogsSeconds: 'Default capture window (s)',
+      settingsLogsSecondsHint: 'Used by logs and run when seconds is omitted',
+      settingsLogsView: 'Default view',
+      settingsLogsViewHint: 'summary folds repeats and lists errors; raw keeps the lines',
+      settingsOption_hvigorCache_auto: 'auto (recommended)',
+      settingsOption_hvigorCache_shared: 'shared (always)',
+      settingsOption_hvigorCache_isolated: 'isolated (always)',
+      settingsOption_logsView_summary: 'summary',
+      settingsOption_logsView_raw: 'raw',
+      settingsChangelog: 'Changelog',
+      settingsIssues: 'Report an issue',
     }
 
     const DICTIONARIES = { zh, en }
@@ -616,6 +682,28 @@ window.__ModuleLoader__.load({
       ".cd-sym{border-bottom:1px solid var(--dsw-alias-border-l1);max-height:132px;overflow:auto}",
       ".cd-symrow{display:flex;gap:8px;padding:2px 10px;font-size:11px;cursor:pointer;color:var(--dsw-alias-label-primary)}",
       ".cd-symrow:hover{background:var(--dsw-alias-bg-layer-2)}",
+      '.hs-page{box-sizing:border-box;height:100%;overflow:auto;padding:4px clamp(16px,2.4vw,32px) 24px;color:var(--dsw-alias-label-primary);display:flex;flex-direction:column;gap:12px}',
+      '.hs-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}',
+      '.hs-title{font-size:15px;font-weight:600;margin-bottom:4px}',
+      '.hs-hint{font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary)}',
+      '.hs-group{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-1)}',
+      '.hs-group-title{padding:8px 12px;font-size:12px;color:var(--dsw-alias-label-secondary);border-bottom:1px solid var(--dsw-alias-border-l1)}',
+      '.hs-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:10px 12px}',
+      '.hs-row+.hs-row{border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.hs-label{min-width:0;display:flex;flex-direction:column;gap:3px}',
+      '.hs-name{font-size:13px}',
+      '.hs-input{box-sizing:border-box;min-width:200px;padding:6px 8px;font:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);border-radius:6px}',
+      '.hs-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}',
+      '.hs-input-narrow{min-width:0;width:180px}',
+      '.hs-save{padding:6px 14px;font:inherit;font-size:12px;border-radius:6px;cursor:pointer;color:var(--dsw-specific-sidebar-fill,#fff);background:var(--dsw-alias-brand-primary);border:1px solid transparent}',
+      '.hs-save[disabled]{opacity:.5;cursor:default}',
+      '.hs-ok{font-size:12px;color:var(--dsw-alias-state-success-primary)}',
+      '.hs-error{font-size:12px;color:var(--dsw-alias-state-error-primary);word-break:break-word}',
+      '.hs-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.hs-link{color:var(--dsw-alias-brand-primary);text-decoration:none}',
+      '.hs-link:hover{text-decoration:underline}',
+      '.hs-dot{opacity:.5}',
+      '.hs-path{word-break:break-all}',
     ].join('')
 
     if (typeof document !== 'undefined' && document.getElementById(STYLE_ID) === null) {
@@ -1841,6 +1929,151 @@ window.__ModuleLoader__.load({
      * @param {{ size?: number, active?: boolean }} props icon presentation.
      * @returns {object} svg element.
      */
+    /**
+     * The settings card.
+     *
+     * Everything shown here is a *default* for later calls; each row says so in
+     * one sentence, because a save button that silently changes what the next
+     * build does is the kind of surprise this page exists to avoid. There is no
+     * password field: signing credentials live in the project, not in DSH.
+     */
+    function SettingsSection(props) {
+      const t = translator(props.t)
+      const [state, setState] = React.useState({ loading: true, values: null, version: '', repository: '', settingsPath: '' })
+      const [draft, setDraft] = React.useState({})
+      const [status, setStatus] = React.useState(null)
+      const [saving, setSaving] = React.useState(false)
+
+      React.useEffect(() => {
+        let alive = true
+        fetch(SETTINGS_API, { headers: { accept: 'application/json' } })
+          .then(async (response) => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+            return response.json()
+          })
+          .then((body) => {
+            if (!alive) return
+            if (body?.ok !== true) throw new Error(body?.error ?? t('settingsLoadFailed'))
+            setState({
+              loading: false,
+              values: body.values,
+              version: body.version,
+              repository: body.repository,
+              settingsPath: body.settingsPath,
+            })
+            setDraft({})
+          })
+          .catch((error) => {
+            if (alive) setState((prev) => ({ ...prev, loading: false, error: error.message }))
+          })
+        return () => { alive = false }
+      }, [])
+
+      const values = { ...(state.values ?? {}), ...draft }
+      const edited = Object.keys(draft).length > 0
+      const set = (key, value) => setDraft((prev) => ({ ...prev, [key]: value }))
+
+      const save = () => {
+        if (Object.keys(draft).length === 0) return
+        setSaving(true)
+        setStatus(null)
+        fetch(SETTINGS_API, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify(draft),
+        })
+          .then(async (response) => {
+            const body = await response.json().catch(() => ({}))
+            if (!response.ok || body?.ok !== true) throw new Error(body?.error ?? `HTTP ${response.status}`)
+            setState((prev) => ({ ...prev, values: body.values, settingsPath: body.settingsPath }))
+            setDraft({})
+            setStatus({ ok: true, text: t('settingsSaved') })
+          })
+          .catch((error) => setStatus({ ok: false, text: `${t('settingsSaveFailed')}：${error.message}` }))
+          .finally(() => setSaving(false))
+      }
+
+      if (state.loading) return h('div', { className: 'hs-page' }, h('div', { className: 'hs-hint' }, t('settingsLoading')))
+      if (state.error) return h('div', { className: 'hs-page' }, h('div', { className: 'hs-error' }, state.error))
+
+      const textRow = (key, labelKey, hintKey, placeholder) => h('div', { className: 'hs-row' },
+        h('div', { className: 'hs-label' },
+          h('div', { className: 'hs-name' }, t(labelKey)),
+          h('div', { className: 'hs-hint' }, t(hintKey))),
+        h('input', {
+          className: 'hs-input',
+          value: values[key] ?? '',
+          placeholder,
+          spellCheck: false,
+          onChange: (event) => set(key, event.target.value),
+        }))
+
+      const numberRow = (key, labelKey, hintKey) => h('div', { className: 'hs-row' },
+        h('div', { className: 'hs-label' },
+          h('div', { className: 'hs-name' }, t(labelKey)),
+          h('div', { className: 'hs-hint' }, t(hintKey))),
+        h('input', {
+          className: 'hs-input hs-input-narrow',
+          type: 'number',
+          value: values[key] ?? '',
+          onChange: (event) => set(key, event.target.value === '' ? '' : Number(event.target.value)),
+        }))
+
+      const selectRow = (key, labelKey, hintKey, options) => h('div', { className: 'hs-row' },
+        h('div', { className: 'hs-label' },
+          h('div', { className: 'hs-name' }, t(labelKey)),
+          h('div', { className: 'hs-hint' }, t(hintKey))),
+        h('select', {
+          className: 'hs-input hs-input-narrow',
+          value: values[key] ?? '',
+          onChange: (event) => set(key, event.target.value),
+        }, options.map((option) => h('option', { key: option, value: option }, t(`settingsOption_${key}_${option}`)))))
+
+      const group = (titleKey, rows) => h('div', { className: 'hs-group' },
+        h('div', { className: 'hs-group-title' }, t(titleKey)),
+        rows)
+
+      const link = (href, text) => h('a', { className: 'hs-link', href, target: '_blank', rel: 'noopener noreferrer' }, text)
+      const repo = state.repository || 'https://github.com/mobius-2046/dsh-harmonyos-agent'
+
+      return h('div', { className: 'hs-page' },
+        h('div', { className: 'hs-head' },
+          h('div', null,
+            h('div', { className: 'hs-title' }, t('settingsTitle')),
+            h('div', { className: 'hs-hint' }, t('settingsIntro'))),
+          h('button', {
+            className: 'hs-save',
+            type: 'button',
+            disabled: !edited || saving,
+            onClick: save,
+          }, saving ? t('settingsSaving') : t('settingsSave'))),
+
+        status ? h('div', { className: status.ok ? 'hs-ok' : 'hs-error' }, status.text) : null,
+
+        group('settingsGroupProject', [
+          textRow('projectDir', 'settingsProjectDir', 'settingsProjectDirHint', 'D:\\workspace\\myapp'),
+          textRow('apiSdkRoot', 'settingsApiSdkRoot', 'settingsApiSdkRootHint', 'D:\\SDK\\OpenHarmony\\20\\ets\\api'),
+        ]),
+        group('settingsGroupBuild', [
+          selectRow('hvigorCache', 'settingsHvigorCache', 'settingsHvigorCacheHint', ['auto', 'shared', 'isolated']),
+          numberRow('buildTimeoutMin', 'settingsBuildTimeout', 'settingsBuildTimeoutHint'),
+        ]),
+        group('settingsGroupLogs', [
+          numberRow('logsSeconds', 'settingsLogsSeconds', 'settingsLogsSecondsHint'),
+          selectRow('logsView', 'settingsLogsView', 'settingsLogsViewHint', ['summary', 'raw']),
+        ]),
+
+        h('div', { className: 'hs-foot' },
+          h('span', null, state.version ? `v${state.version}` : ''),
+          h('span', { className: 'hs-dot' }, '·'),
+          link(`${repo}/releases`, t('settingsChangelog')),
+          h('span', { className: 'hs-dot' }, '·'),
+          link(repo, 'GitHub'),
+          h('span', { className: 'hs-dot' }, '·'),
+          link(`${repo}/issues/new`, t('settingsIssues'))),
+        h('div', { className: 'hs-hint hs-path' }, `${t('settingsFile')}：${state.settingsPath}`))
+    }
+
     function PanelIcon(props) {
       const size = typeof props.size === 'number' ? props.size : 16
       return h('svg', {
@@ -2209,6 +2442,16 @@ window.__ModuleLoader__.load({
             }
           }
         })
+
+        // A settings row instead of another panel: these are defaults for later
+        // calls, so they belong where people look for defaults.
+        ctx.slots.inject('settings.section', () => ctx.slots.register({
+          name: 'settings.section',
+          id: 'harmony-settings',
+          order: 55,
+          locale: NS,
+          label: () => t('settingsNav'),
+        }, SettingsSection))
 
         // A footer badge rather than another panel entry: the device count has to
         // be visible without opening anything.
