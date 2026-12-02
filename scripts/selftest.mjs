@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, existsSync, readFileSync, rmSync, utimesSync, w
 import { tmpdir } from 'node:os'
 
 const fsUtimes = (file, ms) => utimesSync(file, new Date(ms), new Date(ms))
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { apply, SKILLS } from '../index.js'
 import { harmonyPreset } from '../lib/preset.js'
 import { createBudget } from '../lib/budget.js'
@@ -1668,15 +1668,23 @@ check('a crashed run pulls the faultlogger report, not just the log lines', () =
   assert.match(source, /crashes,$/m, 'data.crashes is returned')
 })
 check('a failed lookup explains the order it searched', () => {
-  // "not found" without the search order sends the reader into this file.
+  // The order has to be readable on any machine, including CI where none of the
+  // tools are installed: what we promise is "these paths, in this order", not
+  // "this many".
   for (const kind of ['hdc', 'hvigorw', 'ohpm', 'java']) {
     const how = explainResolution(kind, { projectDir: process.cwd() })
-    assert.ok(how.searched.length >= 2, `${kind}: at least two candidates`)
-    assert.ok(how.searched.some((item) => typeof item.exists === 'boolean'), `${kind}: existence is reported`)
+    assert.ok(how.searched.length >= 1, `${kind}: the search order is not empty`)
+    assert.ok(how.searched.every((item) => typeof item.path === 'string' && item.path !== ''), `${kind}: every candidate has a path`)
+    assert.ok(how.searched.every((item) => typeof item.exists === 'boolean'), `${kind}: existence is reported`)
     assert.equal(typeof how.source, 'string')
+    // A bare name ('hdc' from PATH) cannot be probed with existsSync; only
+    // an absolute resolution has to appear among the existing candidates.
+    if (typeof how.resolved === 'string' && isAbsolute(how.resolved)) {
+      assert.ok(how.searched.some((item) => item.exists), `${kind}: a resolved path is listed as existing`)
+    }
   }
-  const withProject = explainResolution('hvigorw', { projectDir: 'D:/nowhere' })
-  assert.ok(withProject.searched.some((item) => item.note.includes('工程根目录')))
+  const withProject = explainResolution('hvigorw', { projectDir: process.cwd() })
+  assert.ok(withProject.searched.some((item) => item.note.includes('工程根目录')), 'the project root is named in the order')
 })
 check('describeDatabase counts rows and columns per table', async () => {
   const { DatabaseSync } = await import('node:sqlite')
