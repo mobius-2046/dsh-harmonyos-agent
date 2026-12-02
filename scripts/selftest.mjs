@@ -27,6 +27,9 @@ import { acquireBuildLock, lockPath, releaseBuildLock } from '../lib/lock.js'
 import { attributeFailure } from '../lib/attribute.js'
 import { formatAssertMatrixRow, formatMatrixRow, parseAssertMatrix, parseDeviceMatrix } from '../lib/devicematrix.js'
 import { formatLogSummary, parseLogLine, summarizeLogs } from '../lib/logsummary.js'
+import { coercePreference, normalizePatch, normalizePreferences } from '../lib/preferences.js'
+import { readSettings } from '../lib/settings.js'
+import { createSettingsRoutes, saveSettings, settingsView } from '../lib/settingsroutes.js'
 import { formatBytes, formatEntry, parseDuKb, parseLsListing } from '../lib/remotefs.js'
 import { checkReadOnlySql, describeDatabase, formatRows } from '../lib/db.js'
 import { formatTraceSummary, parseTraceLine, summarizeTrace } from '../lib/trace.js'
@@ -37,7 +40,7 @@ import { handleCodeRequest } from '../lib/coderoutes.js'
 import { HDC_THRESHOLDS, classifyHdcServer, formatHdcServer, mergeHdcSnapshots } from '../lib/hdcwatch.js'
 import { apiLevels, checkApiCompat, extractApiImports, formatApiCompat, listSources, moduleSince, sinceOf } from '../lib/apicheck.js'
 import { clearStaged, loadStaged, saveStaged, stagingPath } from '../lib/staging.js'
-import { createHarmonyTools, freshArtifact, hspFreshness, staleSharedModules, orderSharedByDependency, filterByPid, filterLogLines, findUiNode, findUiNodes, flattenUi, inferTarget, missingSharedModules, nativePath, parseBounds, parseBundleDump, parseFaultLog, parseHvigorOutput, parseOutput, parseTargets, signingState } from '../lib/tools.js'
+import { createHarmonyTools, jsonSafe, freshArtifact, hspFreshness, staleSharedModules, orderSharedByDependency, filterByPid, filterLogLines, findUiNode, findUiNodes, flattenUi, inferTarget, missingSharedModules, nativePath, parseBounds, parseBundleDump, parseFaultLog, parseHvigorOutput, parseOutput, parseTargets, signingState } from '../lib/tools.js'
 
 const results = []
 // Optional: only used to parse cordis.patch.yml. Falls back to a regex check
@@ -1250,7 +1253,10 @@ check('logs exposes a view switch and summarises by default', () => {
   const schema = tools[0].parameters.properties
   assert.deepEqual([...schema.view.enum], ['summary', 'raw'])
   const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
-  assert.ok(source.includes("String(args.view ?? 'summary')"), 'summary is the default view')
+  assert.ok(
+    source.includes("String(logsArgs.view ?? 'summary')") || source.includes("String(args.view ?? 'summary')"),
+    'summary is the default view',
+  )
   assert.ok(source.includes('formatLogSummary(digest)'), 'the default branch renders the digest')
 })
 
@@ -1714,6 +1720,80 @@ check('a file:line in a log line becomes a jump target', () => {
   assert.match(source, /localStorage\.setItem\(CODE_JUMP_KEY/, 'clicking a reference remembers it')
   assert.match(source, /localStorage\.getItem\(CODE_JUMP_KEY\)/, 'the code panel reads it back')
   assert.match(source, /className: 'hl-src'/, 'the reference renders as a control')
+})
+check('tool output survives the host serializer', () => {
+  // The host rejects anything that is not lossless JSON; undefined fields and
+  // BigInt only fail there, so guard the boundary here.
+  assert.deepEqual(jsonSafe({ a: 1, b: undefined, c: [1, undefined, 2] }), { a: 1, c: [1, null, 2] })
+  assert.equal(jsonSafe(10n), 10)
+  assert.equal(jsonSafe(2n ** 62n), (2n ** 62n).toString())
+  assert.equal(jsonSafe(new Date('2026-12-02T00:00:00Z')), '2026-12-02T00:00:00.000Z')
+  assert.equal(jsonSafe(Number.NaN), 'NaN')
+  const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
+  assert.match(source, /return jsonSafe\(await this\.dispatch\(args, exec\)\)/, 'every action goes through the boundary')
+})
+check('preferences reject bad values instead of poisoning later calls', () => {
+  // A hand-edited file must degrade to "this row is ignored", never to a broken
+  // build timeout or an unknown cache strategy.
+  assert.equal(coercePreference('logsSeconds', 8).value, 8)
+  assert.equal(coercePreference('logsSeconds', 0).error, 'logsSeconds 必须在 1–60 之间')
+  assert.equal(coercePreference('logsSeconds', 'abc').error, 'logsSeconds 必须是数字')
+  assert.equal(coercePreference('hvigorCache', 'ISOLATED').value, 'isolated')
+  assert.ok(coercePreference('hvigorCache', 'sometimes').error)
+  assert.ok(coercePreference('nope', 1).error)
+  const { values, errors } = normalizePreferences({ logsView: 'raw', buildTimeoutMin: 'oops', projectDir: '  D:\\x  ' })
+  assert.equal(values.logsView, 'raw')
+  assert.equal(values.buildTimeoutMin, 10, 'a rejected row falls back to its default')
+  assert.equal(values.projectDir, 'D:\\x', 'paths are trimmed')
+  assert.equal(errors.length, 1)
+  assert.equal(normalizePatch({ nope: 1 }).errors.length, 1)
+  assert.equal(normalizePatch({ logsSeconds: 7 }).patch.logsSeconds, 7)
+})
+await checkAsync('settings view and route never expose a secret', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'harmony-settings-'))
+  const previous = process.env.DSH_HARMONY_CONFIG
+  process.env.DSH_HARMONY_CONFIG = join(tmp, 'settings.json')
+  try {
+    const view = settingsView()
+    assert.equal(view.ok, true)
+    assert.equal(view.values.logsView, 'summary')
+    assert.equal(typeof view.version, 'string')
+    assert.match(view.repository, /github\.com\/mobius-2046\/dsh-harmonyos-agent/)
+    const serialized = JSON.stringify(view).toLowerCase()
+    for (const word of ['password', 'keystorepwd', 'keypwd', 'secret', 'token']) {
+      assert.equal(serialized.includes(word), false, `settings view must not mention ${word}`)
+    }
+    const bad = saveSettings('not json')
+    assert.equal(bad.status, 400)
+    const empty = saveSettings('{}')
+    assert.equal(empty.status, 400)
+    const saved = saveSettings(JSON.stringify({ logsSeconds: 9, hvigorCache: 'isolated' }))
+    assert.equal(saved.status, 200)
+    assert.equal(JSON.parse(await saved.text()).values.logsSeconds, 9)
+    assert.equal(readSettings().hvigorCache, 'isolated')
+    const routes = createSettingsRoutes()
+    assert.equal(routes.length, 2)
+    for (const route of routes) {
+      assert.equal(route.path, '/api/harmony/settings')
+      assert.equal(route.requestBody, 'buffered', 'DSH 0.2.2 rejects routes without a body mode')
+    }
+    const index = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
+    assert.match(index, /createSettingsRoutes\(\)\]/, 'the host registers the settings routes')
+    assert.match(index, /webCtx\.effect\(\(\) => register\(route\)/, 'registration stays inside the fiber scope')
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HARMONY_CONFIG
+    else process.env.DSH_HARMONY_CONFIG = previous
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+check('saved preferences fill only what the call left empty', () => {
+  const tools = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
+  assert.match(tools, /args\.timeoutMs === undefined/, 'build timeout falls back to the preference')
+  assert.match(tools, /prefs\.buildTimeoutMin \* 60_000/, 'minutes are converted to milliseconds')
+  assert.match(tools, /args\.isolateHome === undefined && prefs\.hvigorCache !== 'auto'/, 'cache strategy respects an explicit argument first')
+  assert.match(tools, /seconds: args\.seconds \?\? prefs\.logsSeconds/, 'log window preference is only a default')
+  assert.match(tools, /view: args\.view \?\? prefs\.logsView/, 'log view preference is only a default')
+  assert.match(tools, /const saved = preferences\(\)\.projectDir/, 'project root preference is consulted')
 })
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {

@@ -1,3 +1,14 @@
+## 0.60.0 — 设置页的 Host 半边
+
+- 新增 `~/.dsh/dsh-harmony.json` 里的用户偏好：默认工程目录、hvigor 缓存策略
+  （auto/shared/isolated）、构建超时分钟数、日志默认窗口与默认视图。
+  优先级永远是「本次调用显式给的值 > 设置页保存的值 > 内置默认」——设置只补空缺，
+  不会覆盖你在某一次调用里写下的参数。
+- 新增两条路由：`GET /api/harmony/settings` 与 `POST /api/harmony/settings`。
+  只回版本号、仓库地址、设置项与它们在磁盘上的位置；**没有任何密码类字段**
+  （0.33.0 已删掉签名凭据库，这里也不重新引入）。
+- `doctor` 的「工程」行会带上当前偏好摘要，设置读错时能第一眼看到。
+
 ## 0.53.0
 
 - `run` 在产物比源码新时跳过构建，直接装机+拉起+抓日志（结论写「编译：跳过（… 比源码新）」；
@@ -216,6 +227,17 @@
   继续跑完 8 轮；现在任意一步报设备消失就停，并提示「插好后重跑会从剩下的继续」。
 - `lib/staging.js`：`loadStaged` / `saveStaged` / `clearStaged`，按 bundle 隔离，
   另一个应用共用同一根线时不会误判。
+
+## 0.59.2 — 修一个只有真宿主才会报的错
+
+`harmony action=devices` 在 DSH 里直接失败：`tool "harmony" returned invalid output: value is not lossless JSON`。
+原因是 `data.preferred` 在没有「上次使用的设备」时是 `undefined`——JS 随便，宿主序列化不认；同一类雷还埋在截图尺寸、应用安装时间等字段里。
+
+- 新增 `jsonSafe()`：在 `execute` 与 `dispatch` 之间统一收口，丢掉 `undefined` 键、把 `BigInt` 转数字或字符串、`Date` 转 ISO、非有限数字转字符串。
+- `devices` 的 `preferred` 改为「有才带」。
+- 自测 126/126（新增 `jsonSafe` 的四种值 + 源码断言「每个 action 都过这道边界」）。
+
+> 教训：`scripts/run-action.mjs` 直接打印对象，绕过了宿主序列化，所以本地一直没暴露。
 
 ## 0.59.1 — 让 CI 在任何机器上都成立
 

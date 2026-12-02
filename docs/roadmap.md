@@ -199,3 +199,69 @@ DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.l
 未做：打开右栏仍需用户点一下（宿主没有「按 id 打开某个标签」的公开方法，只有 `layout.openRightbar(track, fullscreen)`）。
 
 **改动面**：`client.js`（把 `LogsPage` 的内容抽成可复用组件，右栏与 `main` 两个入口共用）、`cordis.patch.yml` 是否需要新槽位权限（注册时校验）、`package.json` 版本、README 界面一节、自测加「右侧栏注册存在」的源码断言。`main.harmony-logs` 保留，作为全屏看日志的入口。
+
+## 设置页（Host 侧 0.60.0 已交付；客户端待做）：把散落在命令参数里的东西收进设置（用户 2026-12-02 提出，参考 dsh-bloom-theme）
+
+借鉴对象是已装的 `dsh-bloom-theme`（`src/settings.ts` + `src/detail.ts`）：它把下拉里塞不下的细节收进
+`settings.section`，一个 id 同时注册 `settings.section` 与 `settings.section.icon`，页内用「组标题 + 行 + 右侧控件」
+的卡片布局，控件是分段按钮/下拉，改完即存、没有「保存」按钮。
+
+**它踩过的坑，我们照抄结论**：`label` 必须是零 ctx 依赖的惰性函数，闭包里读 `ctx.locale` 会在渲染导航时抛
+`cannot get property "locale" without inject`，整条菜单项直接消失——用自己的字典，不要碰 ctx。
+
+**现状**：本插件的可配置项散在三处——`~/.dsh/dsh-harmony.json`（`docsDirs`、`apiSdkRoot`，只能靠 `harmony docs op=config` 改）、
+工具参数（`seconds`、`view`、`isolateHome`、`timeoutMs`、`filter`、`appOnly`）、进程内状态（`selection.js` 记的上次设备，重启即丢）。
+设置页的价值是「一次填好、以后不用每次在对话里说」。
+
+### P0（一晚能做完，五个设置 + 三个分组）
+
+| 分组 | 设置 | 落点 | 现在的行为 |
+|---|---|---|---|
+| 工程 | 默认工程目录 | 新增 `projectDir` | 靠 cwd 向上找 `build-profile.json5`；找不到就报错 |
+| 工程 | API 文档根 / SDK api 目录 | 复用 `docsDirs`、`apiSdkRoot` | 只能 `docs op=config` |
+| 构建 | hvigor 缓存：自动 / 共用 / 隔离 | 新增 `hvigorCache` | 自动（可写就共用，只在不可写时隔离） |
+| 构建 | 构建超时（分钟） | 新增 `buildTimeoutMin` | 工具参数 `timeoutMs`，默认 10 分钟 |
+| 日志 | 默认窗口秒数 + 默认视图（摘要/原文） | 新增 `logsSeconds`、`logsView` | 6 秒、摘要 |
+
+### P1（第二晚）
+
+- 设备：默认设备持久化（`selection.js` 落盘，取代重启即丢）；`hdc` 偏好（运行中的服务 / 指定路径）。
+- 日志：`appOnly` 默认值、徽标轮询间隔（5 s/60 s）。
+- 界面：日志面板默认落点（右栏/全屏）、面板行数上限。
+
+### 页脚：关于 dsh-harmony（P0 一起做，用户 2026-12-02 追加）
+
+跟 Bloom 的「关于 Bloom」组同形，纯信息行放设置页最下面，避免整页只有开关显得单薄：
+
+| 行 | 内容 | 数据来源 |
+|---|---|---|
+| 版本 | `v0.59.1`（灰字等宽，不可编辑） | Host 路由返回 `version`（读 `package.json`），不在客户端写死 |
+| 更新日志 | 外链 `/releases`，文案「查看更新日志」 | `https://github.com/mobius-2046/dsh-harmonyos-agent/releases` |
+| 源码仓库 | 外链，文案 `GitHub` | 同上仓库根 |
+| 反馈问题 | 外链 `/issues/new`，文案「提交问题」 | 同上 |
+
+细节：外链一律 `target="_blank" rel="noopener noreferrer"`（Bloom 注释里的理由：设置页可能跑在受限 webview 里，
+noopener 防止新页反向控制本页），文案后面带一个 `↗` 提示「会离开当前页」。版本号与仓库地址由 Host 从
+`package.json` 的 `version` / `repository` 字段取，改版本只改一处。
+
+暂不做「检查更新」按钮：GitHub API 在用户网络下时通时断（本仓库 push 一晚上失败十几次），点了转圈会变成
+新的困惑来源；放 `releases` 链接已经够用。
+
+### 明确不做
+
+- 任何密码、token（0.33.0 已把签名凭证库整块删掉，理由见那一版 CHANGELOG：签名属于工程配置）。
+- 文件选择器（Web 端拿不到原生对话框，路径用文本框 + 「检查」按钮验证存在性即可）。
+
+**实现方式**（与 0.32.0 那版被删掉的签名卡同一套骨架，但只读不写敏感字段）：
+1. Host：`lib/settings.js` 扩 schema + 默认值合并（`arg > settings > 内置`），`GET/POST /api/harmony/settings`（沿用
+   `ctx.effect` + `requestBody: 'buffered'` 的路由注册形态，见 design-notes）。
+2. 工具侧：`projectRoot`、`build`、`logs` 读取 settings 作为默认值；工具参数显式给出时覆盖。
+3. Client：新 `SettingsSection`（id `harmony-settings`，order 55），三组行 + 分段按钮/数字框/路径框；每条改动即 POST，
+   行尾回「已保存」两秒；`settings.section.icon` 用本插件图标（同一 id）。
+4. 客户端页脚：`关于 dsh-harmony` 组（版本 / 更新日志 / 源码仓库 / 反馈问题），版本与仓库地址来自 Host 路由，
+   外链带 `target="_blank" rel="noopener noreferrer"`。
+5. 自测：默认值优先级、非法值被拒（超时 1–60 分钟、窗口 1–60 秒）、设置文件写入原子性、客户端注册与字典键齐全、
+   页脚四个外链的 href 都指向本仓库、「设置文件里不出现 password/token 字样」的断言。
+
+**验收**：清空 `~/.dsh/dsh-harmony.json` → 设置页填工程目录与文档根 → 不开对话直接 `harmony action=doctor` 通过；
+把默认窗口改成 2 秒后 `harmony action=logs` 不传 `seconds` 也只抓 2 秒。
