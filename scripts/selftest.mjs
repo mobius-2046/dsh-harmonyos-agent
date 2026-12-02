@@ -1805,6 +1805,21 @@ check('client ships a settings section that saves the same preferences', () => {
   // No credential fields may creep back into this page (0.33.0 removed them).
   assert.equal(/type=\{?'?password'\)?/.test(source), false, 'settings page has no password input')
 })
+check('every op the code handles is in the schema enum', () => {
+  // 0.58.1 shipped because a new op existed in the branch but not in the enum:
+  // the unit tests call the implementation directly, so only the live host
+  // rejected it. Guard the two lists against each other.
+  const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
+  const enumLine = source.match(/op: \{ type: 'string', enum: \[([^\]]+)\]/)
+  assert.ok(enumLine, 'op enum exists')
+  const enumValues = new Set([...enumLine[1].matchAll(/'([a-z]+)'/g)].map((match) => match[1]))
+  const handled = new Set()
+  for (const match of source.matchAll(/op === '([a-z]+)'/g)) handled.add(match[1])
+  for (const match of source.matchAll(/String\(args\.op \?\? '([a-z]+)'\)/g)) handled.add(match[1])
+  assert.ok(handled.size > 10, 'the branches were found')
+  const missing = [...handled].filter((op) => !enumValues.has(op))
+  assert.deepEqual(missing, [], `ops handled but missing from the enum: ${missing.join(', ')}`)
+})
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {
   console.log(`${result.ok ? 'ok  ' : 'FAIL'}  ${result.name}${result.ok ? '' : `\n      ${result.error}`}`)
