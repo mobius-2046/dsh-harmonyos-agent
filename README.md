@@ -263,6 +263,7 @@ harmony  action=docs  op=config  sdk=D:\SDK\Openharmony-6.0\20\ets\api
 
 | 版本 | 主要变化 |
 |---|---|
+| 0.61.2 | 设置页文案改成「该填什么」，保存改成右上角图标按钮 |
 | 0.61.1 | `docs` 的 search/read/api/config 补回 schema 枚举（此前真宿主会拒） |
 | 0.61.0 | 设置页有界面了：三组默认值 + 版本/日志/仓库/问题四个入口 |
 | 0.60.0 | 设置页（Host 侧）：默认工程、hvigor 缓存策略、构建超时、日志窗口与视图；无任何密码字段 |
