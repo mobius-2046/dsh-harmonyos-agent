@@ -200,6 +200,22 @@ DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.l
 
 **改动面**：`client.js`（把 `LogsPage` 的内容抽成可复用组件，右栏与 `main` 两个入口共用）、`cordis.patch.yml` 是否需要新槽位权限（注册时校验）、`package.json` 版本、README 界面一节、自测加「右侧栏注册存在」的源码断言。`main.harmony-logs` 保留，作为全屏看日志的入口。
 
+## 界面：hilog 也接进 dsh-better-sidebar（0.62.0 已交付，用户 2026-12-03 提出）
+
+**要解决的问题**：0.49.0 已经把日志注册成宿主的右栏标签，但那一栏在没装 better-sidebar 时是空的；
+装了 better-sidebar 的用户期待日志出现在「文件 / 编辑器 / 更改 / 任务」这一排里，和它们共用 tab 状态。
+
+**已实现**：`client.js` 在注册宿主右栏标签之前先探测 `ctx.get?.('betterSidebar') ?? ctx.betterSidebar`（try/catch 包住，
+避免 `without inject` 抛错）；有 `registerTab` 就 `ctx.effect(() => betterSidebar.registerTab({ id: PANEL_ID, title, component: LogsPage }))`，
+并把宿主那条路径挂到 `if (!dockedElsewhere)` 后面——两条互斥，标签不会出现两次。`LogsPage` 的 translator 在拿不到
+`props.t` 时回落到中文词典，所以直接把同一个组件交给 better-sidebar 也能渲染。
+
+**验收**：装了 better-sidebar 时它的标签栏出现「日志」；移除 better-sidebar 并重启后，宿主右栏标签仍在。
+**未验证**：本机 better-sidebar 0.33.0 已装，但客户端插件尚未随重启加载，`registerTab` 的真实渲染要等重启后确认
+（自测只断言了两条路径的源码形态与互斥条件）。
+
+**改动面**：`client.js`（双注册 + 一行 info 日志）、`scripts/selftest.mjs`（一条新断言）、README、CHANGELOG。
+
 ## 设置页（0.60.0 Host + 0.61.0 客户端已交付；P1 项见下）：把散落在命令参数里的东西收进设置（用户 2026-12-02 提出，参考 dsh-bloom-theme）
 
 借鉴对象是已装的 `dsh-bloom-theme`（`src/settings.ts` + `src/detail.ts`）：它把下拉里塞不下的细节收进

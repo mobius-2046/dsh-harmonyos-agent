@@ -2433,10 +2433,32 @@ window.__ModuleLoader__.load({
           label: () => t('panel'),
         }, PanelIcon))
 
+        // Two hosts can dock the log page beside the conversation. dsh-better-sidebar,
+        // when installed, owns the richer tab bar and is the nicer place to be; the
+        // shell's own sidebarRightTabs is the fallback. Exactly one of them registers,
+        // so the same tab never shows up twice.
+        let dockedElsewhere = false
+        const betterSidebar = (() => {
+          try { return ctx.get?.('betterSidebar') ?? ctx.betterSidebar } catch { return undefined }
+        })()
+        if (betterSidebar && typeof betterSidebar.registerTab === 'function') {
+          try {
+            ctx.effect(() => betterSidebar.registerTab({
+              id: PANEL_ID,
+              title: () => t('panel'),
+              component: LogsPage,
+            }), 'harmony-logs: better-sidebar tab')
+            dockedElsewhere = true
+            ctx.logger?.info?.('harmony-logs: docked through dsh-better-sidebar')
+          } catch (error) {
+            ctx.logger?.warn?.(`harmony better-sidebar tab: ${error.message}`)
+          }
+        }
+
         // The same log page, docked beside the conversation instead of replacing
         // it: the shell hands out right-side tabs through sidebarRightTabs, and
         // the body plus title are ordinary slot cells keyed by the tab kind.
-        ctx.inject(['sidebarRightTabs'], (tabCtx) => {
+        if (!dockedElsewhere) ctx.inject(['sidebarRightTabs'], (tabCtx) => {
           const disposers = []
           try {
             const tabs = tabCtx.sidebarRightTabs

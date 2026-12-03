@@ -698,6 +698,15 @@ check('client docks the log page as a right-side tab', () => {
   assert.ok(source.includes('kind: PANEL_ID'), 'tab kind must match the body key or the shell dispatches nothing')
 })
 
+check('better-sidebar wins over the shell tab, but never both at once', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.ok(source.includes("ctx.get?.('betterSidebar')"), 'better-sidebar must be looked up without throwing')
+  assert.ok(source.includes('typeof betterSidebar.registerTab === \'function\''), 'must check the tab API exists before using it')
+  assert.ok(source.includes("ctx.effect(() => betterSidebar.registerTab({"), 'the tab has to be registered through ctx.effect to be disposable')
+  assert.ok(source.includes('if (!dockedElsewhere) ctx.inject([\'sidebarRightTabs\']'),
+    'the shell fallback must stay behind the better-sidebar branch or the tab appears twice')
+})
+
 check('assertEventually retries until the screen catches up', async () => {
   let clock = 0
   let reads = 0
