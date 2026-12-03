@@ -200,6 +200,13 @@ DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.l
 
 **改动面**：`client.js`（把 `LogsPage` 的内容抽成可复用组件，右栏与 `main` 两个入口共用）、`cordis.patch.yml` 是否需要新槽位权限（注册时校验）、`package.json` 版本、README 界面一节、自测加「右侧栏注册存在」的源码断言。`main.harmony-logs` 保留，作为全屏看日志的入口。
 
+## 文档检索索引（0.63.0 已交付）
+
+- 问题：`docs op=search` 逐文件扫描 5,190 篇，1–10 秒，且每次都重扫。
+- 做法：`docs op=index` 解析进 SQLite（`~/.dsh/dsh-harmony-docs.db`），路径单独存 `files` 表、跳过代码块、标题去 `#`；检索按标题优先、正文其次，每文件最多两条。
+- 实测：建库 4.1 秒 / 479,082 行 / 63 MB；查询 12–220 ms（`通知` 23 ms、`notificationManager` 220 ms）。
+- 未做：增量更新（文档更新要重跑 `op=index`，结论里会说明建于何时）；FTS5 不用，因为中文两字查询在 `unicode61`/默认分词下精度太差。
+
 ## 界面：hilog 也接进 dsh-better-sidebar（0.62.0 已交付，用户 2026-12-03 提出）
 
 **要解决的问题**：0.49.0 已经把日志注册成宿主的右栏标签，但那一栏在没装 better-sidebar 时是空的；

@@ -236,7 +236,7 @@ harmony  action=docs  op=config  dir=D:\docs-openharmony-6.1-release\zh-cn\appli
 harmony  action=docs  op=config  sdk=D:\SDK\Openharmony-6.0\20\ets\api
 ```
 
-之后 `docs op=search` / `op=read` / `op=api`。搜索有硬预算（4000 文件 / 64 MB / 10 秒），停下时说清扫了多少、为什么停——「没扫完」不会说成「没有」。
+之后 `docs op=search` / `op=read` / `op=api`。第一次先跑一次 `docs op=index`：它把这批文档解析进 `~/.dsh/dsh-harmony-docs.db`（5,190 篇约 4 秒、63 MB），之后同样的搜索从「扫 5,190 个文件、1–10 秒」变成 12–220 毫秒。没有索引时仍走原来的扫描，并有硬预算（4000 文件 / 64 MB / 10 秒），停下时说清扫了多少、为什么停——「没扫完」不会说成「没有」。
 
 ## 边界
 
@@ -286,6 +286,7 @@ harmony  action=docs  op=config  sdk=D:\SDK\Openharmony-6.0\20\ets\api
 | 0.31.0 | `ui op=assert` 支持 `device=all`，结果为「N/M 台符合预期」+ 每台一行 |
 | 0.51.0 | `hsp: true` 先看 mtime：shared 产物都比源码新就跳过 assembleHsp（约省 4 分钟），`clean: true` 强制重建 |
 | 0.50.0 | `ui op=assert` 可给 `waitMs`：点完按钮等界面稳定再判，避免读到上一屏 |
+| 0.63.0 | 文档检索可先建本地索引（5,190 篇 4 秒，查询 12–220 ms） |
 | 0.62.0 | 日志页接进 `dsh-better-sidebar` 的标签栏（未安装时仍走宿主右栏） |
 | 0.49.0 | hilog 面板可停靠在右侧栏（对话留在中间），全屏入口保留 |
 | 0.48.0 | hdc 复用运行中服务的二进制，避免与 DevEco Studio 26 互相关闭对方的 hdc 服务 |

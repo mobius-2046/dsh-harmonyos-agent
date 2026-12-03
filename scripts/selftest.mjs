@@ -18,6 +18,7 @@ import { createBudget } from '../lib/budget.js'
 import { createLogRoutes } from '../lib/hilog.js'
 import { parseDeviceInfo } from '../lib/deviceinfo.js'
 import { locateDocs, lookupApi, readDoc, searchDocs } from '../lib/docs.js'
+import { buildIndex, indexStatus, searchIndex, sqliteAvailable } from '../lib/docindex.js'
 import { explain } from '../lib/errorcodes.js'
 import { assertEventually } from '../lib/uiassert.js'
 import { waitUntil } from '../lib/wait.js'
@@ -1671,6 +1672,30 @@ check('doc search hits carry a path relative to their root, and locate matches n
   assert.equal(located.hits[0].rel, 'reference/kit/js-apis-notificationManager.md')
   const none = locateDocs({ dirs: [root], name: 'nothing-like-this' })
   assert.equal(none.hits.length, 0)
+})
+check('the document index answers a two-character Chinese query from one local file', async () => {
+  // The whole point is that a later question does not rescan 5,000 files, and
+  // that a two-character Chinese query still matches (FTS5's default tokenizer
+  // would not, which is why the index stores lines and uses LIKE).
+  if (!(await sqliteAvailable())) return
+  const dir = mkdtempSync(join(tmpdir(), 'harmony-index-'))
+  const root = join(dir, 'docs')
+  mkdirSync(join(root, 'reference', 'kit'), { recursive: true })
+  writeFileSync(join(root, 'reference', 'kit', 'js-apis-notificationManager.md'), '# 通知管理\n\n调用 subscribe 订阅通知。\nnotificationManager.publish 发布通知。')
+  writeFileSync(join(root, 'reference', 'other.md'), '# 其他\n\n这一页与通知无关。')
+  const file = join(dir, 'index.db')
+  const built = await buildIndex({ dirs: [root], file })
+  assert.equal(built.files, 2)
+  assert.ok(built.rows >= 5, `every non-empty line is indexed, got ${built.rows}`)
+  const status = await indexStatus({ dirs: [root], file })
+  assert.equal(status.built, true)
+  assert.equal(status.fresh, true)
+  assert.equal((await indexStatus({ dirs: [join(root, 'moved')], file })).fresh, false, 'a different root set makes the index stale')
+  const hits = await searchIndex({ file, query: '通知' })
+  assert.ok(hits.hits.length >= 1)
+  assert.ok(hits.hits.some((hit) => hit.rel.endsWith('js-apis-notificationManager.md')), 'the file that contains the word wins')
+  assert.ok(hits.hits.filter((hit) => hit.rel.endsWith('other.md')).length <= 1)
+  assert.equal((await searchIndex({ file, query: '根本不存在的词' })).hits.length, 0)
 })
 check('a crashed run pulls the faultlogger report, not just the log lines', () => {
   // "the process died" is the symptom; the report explains it. Guard the wiring
