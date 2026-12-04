@@ -43,7 +43,7 @@ import { handleCodeRequest } from '../lib/coderoutes.js'
 import { HDC_THRESHOLDS, classifyHdcServer, formatHdcServer, mergeHdcSnapshots } from '../lib/hdcwatch.js'
 import { apiLevels, checkApiCompat, extractApiImports, formatApiCompat, listSources, moduleSince, sinceOf } from '../lib/apicheck.js'
 import { clearStaged, loadStaged, saveStaged, stagingPath } from '../lib/staging.js'
-import { createHarmonyTools, jsonSafe, freshArtifact, hspFreshness, staleSharedModules, orderSharedByDependency, filterByPid, filterLogLines, findUiNode, findUiNodes, flattenUi, inferTarget, missingSharedModules, nativePath, parseBounds, parseBundleDump, parseFaultLog, parseHvigorOutput, parseOutput, parseTargets, signingState } from '../lib/tools.js'
+import { createHarmonyTools, failureBrief, jsonSafe, freshArtifact, hspFreshness, staleSharedModules, orderSharedByDependency, filterByPid, filterLogLines, findUiNode, findUiNodes, flattenUi, inferTarget, missingSharedModules, nativePath, parseBounds, parseBundleDump, parseFaultLog, parseHvigorOutput, parseOutput, parseTargets, signingState } from '../lib/tools.js'
 
 const results = []
 // Optional: only used to parse cordis.patch.yml. Falls back to a regex check
@@ -1569,6 +1569,24 @@ check('doctor reports the hdc server and can recycle it', () => {
   assert.ok(source.includes('classifyHdcServer(hdcServer.sample)'), 'the row uses the classifier')
   assert.ok(source.includes('recycleHdcServer({ hdc: hdc.command })'), 'fix can recycle the server')
   assert.ok(source.includes('DevEco 的连接会闪断'), 'the repair states the side effect')
+})
+
+check('a failed run is summarised in a few lines and the full log goes to a file', () => {
+  const brief = failureBrief({
+    stage: 'install',
+    artifact: 'entry-default-signed.hap',
+    device: 'D1',
+    bundleName: 'com.example.app',
+    exitCode: 1,
+    log: ['> hvigor ERROR: Failed :entry:default@SignHap', '[Fail][E001005] Device not found or connected', 'install failed', ''],
+  })
+  assert.ok(brief.brief.startsWith('失败要点（安装'), 'starts with the stage')
+  assert.ok(brief.brief.includes('首个错误'), 'names the first real error')
+  assert.ok(brief.brief.includes('下一步'), 'says what to do next')
+  assert.ok(brief.brief.split(/\r?\n/).length <= 8, 'stays on one screen')
+  assert.ok(brief.detail.includes('Device not found'), 'the detail keeps the raw log')
+  assert.ok(brief.file !== '' && existsSync(brief.file), 'the full report lands in a file')
+  assert.deepEqual(brief.attribution.kind, 'device', 'the failure is classified, not just quoted')
 })
 
 check('doctor also reports the plugin itself, not only the toolchain', () => {
