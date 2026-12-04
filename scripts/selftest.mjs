@@ -808,6 +808,10 @@ check('error codes map to one concrete next action each', () => {
   assert.match(full[0], /空间/)
   assert.notEqual(full[0], missing[0], 'the two 9568305 cases must not share one hint')
 
+  // Observed on a phone that had been idle on the cable: the link is not up yet,
+  // and the fix is a retry, not a different device.
+  assert.match(explain('  [Fail][E000004]:The communication channel is being established.')[0], /3 秒后重试|2–3 秒重试/)
+  assert.equal(attributeFailure({ stage: 'install', lines: ['[Fail][E000004]:The communication channel is being established.'], errors: [] }).kind, 'device')
   assert.match(explain('code:9568332 verify signature failed')[0], /AGC/)
   assert.deepEqual(explain('hvigor task finished with no code at all'), [])
   assert.ok(explain('9568332 and 1300002 and 401 and 202').length <= 3, 'hints must stay bounded')
