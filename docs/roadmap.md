@@ -200,6 +200,12 @@ DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.l
 
 **改动面**：`client.js`（把 `LogsPage` 的内容抽成可复用组件，右栏与 `main` 两个入口共用）、`cordis.patch.yml` 是否需要新槽位权限（注册时校验）、`package.json` 版本、README 界面一节、自测加「右侧栏注册存在」的源码断言。`main.harmony-logs` 保留，作为全屏看日志的入口。
 
+## 设置页 P1-2：hdc 偏好（0.65.0 已交付）
+
+- 问题：DevEco 26 与旧版并存时，两套 hdc 版本不同，随便取一个都会顶掉对方正在用的服务。
+- 做法：`hdcPreferencePlan(prefer)` 返回尝试顺序（auto/server：服务 → SDK → 最新 DevEco → PATH；sdk：SDK 优先；newest：最新 DevEco 优先），`resolveHdc()` 按计划走；偏好每 5 秒最多重读一次设置文件。
+- 验收：设置页切换后 `doctor` / `devices` 用的二进制随之改变；自测覆盖四种顺序与非法值回落。
+
 ## 设置页 P1-1：默认设备持久化（0.64.0 已交付）
 
 - 问题：「上次使用」只在进程内，重启丢失，插第二台手机后默认目标悄悄变成第一台。

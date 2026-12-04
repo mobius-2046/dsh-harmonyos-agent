@@ -1,3 +1,9 @@
+## 0.65.0 — 设置页可选「用哪个 hdc」
+
+- 背景：DevEco 26 与旧 611 并存时，两边自带的 hdc 版本不同（3.2.0f / 3.2.0d），换一个就会把对方正在用的服务顶掉，DevEco 提示「版本不一致，连接将被关闭」。
+- 设置页「构建」组新增一行：auto（默认，跟运行中的服务）/ 运行中的服务 / SDK（DEVECO_SDK_HOME）/ 最新 DevEco。
+- 实测三条路径都按设置生效：sdk → `D:\SDK\Openharmony-6.0\...\hdc.exe`（source=sdk）、newest → `DevEco Studio 26\...\hdc.exe`（source=devEco）、auto → 运行中的服务（source=server）。
+
 ## 0.64.1 — E000004 说清了，不再算「未归类失败」
 
 - 设备刚插上或刚从休眠醒来时，hdc 会答 `[Fail][E000004]: The communication channel is being established.`，等待两三秒重试就好；之前它落在「未归类失败 —— 把上面第一段错误贴出来」，等于让模型去问用户。

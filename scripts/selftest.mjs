@@ -21,6 +21,7 @@ import { locateDocs, lookupApi, readDoc, searchDocs } from '../lib/docs.js'
 import { buildIndex, indexStatus, searchIndex, sqliteAvailable } from '../lib/docindex.js'
 import { clearLastDevice, getLastDevice, hasStateFile, reloadSelection, setLastDevice, statePath } from '../lib/selection.js'
 import { explain } from '../lib/errorcodes.js'
+import { hdcPreferencePlan } from '../lib/locate.js'
 import { assertEventually } from '../lib/uiassert.js'
 import { waitUntil } from '../lib/wait.js'
 import { assertUi, uiFingerprint } from '../lib/uiassert.js'
@@ -155,6 +156,18 @@ check('the remembered device survives a fresh process, and a stale one is ignore
     if (saved === undefined) delete process.env.DSH_HARMONY_STATE
     else process.env.DSH_HARMONY_STATE = saved
   }
+})
+
+check('the hdc preference decides which binary wins', () => {
+  // 'auto' keeps the running service: another binary would replace it and DevEco
+  // would drop its connection.
+  assert.deepEqual(hdcPreferencePlan('auto'), ['server', 'sdk', 'devEco', 'path'])
+  assert.deepEqual(hdcPreferencePlan('server'), ['server', 'sdk', 'devEco', 'path'])
+  assert.deepEqual(hdcPreferencePlan('sdk'), ['sdk', 'devEco', 'path'])
+  assert.deepEqual(hdcPreferencePlan('newest'), ['devEco', 'sdk', 'path'])
+  assert.deepEqual(hdcPreferencePlan('nonsense'), ['server', 'sdk', 'devEco', 'path'])
+  const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(client, /selectRow\('hdcSource'/, 'the settings page exposes the choice')
 })
 
 check('parseDeviceMatrix turns a per-device plan into actions', () => {
