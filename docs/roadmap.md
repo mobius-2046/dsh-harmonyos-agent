@@ -200,6 +200,12 @@ DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.l
 
 **改动面**：`client.js`（把 `LogsPage` 的内容抽成可复用组件，右栏与 `main` 两个入口共用）、`cordis.patch.yml` 是否需要新槽位权限（注册时校验）、`package.json` 版本、README 界面一节、自测加「右侧栏注册存在」的源码断言。`main.harmony-logs` 保留，作为全屏看日志的入口。
 
+## 设置页 P1-1：默认设备持久化（0.64.0 已交付）
+
+- 问题：「上次使用」只在进程内，重启丢失，插第二台手机后默认目标悄悄变成第一台。
+- 做法：`lib/selection.js` 增加 `statePath()`（`~/.dsh/dsh-harmony-state.json`，`DSH_HARMONY_STATE` 可覆盖以便测试）、原子写（临时文件 + rename）、`reloadSelection()`/`hasStateFile()` 供自测；`parseTargets` 保持不变——记住的 id 不在线就回落到第一台。
+- 验收：自测覆盖「重启后读回」「记住的设备下线后不成为目标」「清除后磁盘也清」；真机验证：在 B 上跑一次 `run` 后 `harmony devices` 标注「上次使用」为 B。
+
 ## 文档检索索引（0.63.0 已交付）
 
 - 问题：`docs op=search` 逐文件扫描 5,190 篇，1–10 秒，且每次都重扫。

@@ -19,6 +19,7 @@ import { createLogRoutes } from '../lib/hilog.js'
 import { parseDeviceInfo } from '../lib/deviceinfo.js'
 import { locateDocs, lookupApi, readDoc, searchDocs } from '../lib/docs.js'
 import { buildIndex, indexStatus, searchIndex, sqliteAvailable } from '../lib/docindex.js'
+import { clearLastDevice, getLastDevice, hasStateFile, reloadSelection, setLastDevice, statePath } from '../lib/selection.js'
 import { explain } from '../lib/errorcodes.js'
 import { assertEventually } from '../lib/uiassert.js'
 import { waitUntil } from '../lib/wait.js'
@@ -128,6 +129,32 @@ check('parseTargets maps default, all and explicit lists', () => {
   assert.deepEqual(parseTargets(['a', 'b'], 'b,a'), { ids: ['b', 'a'], unknown: [], remembered: false })
   assert.deepEqual(parseTargets(['a', 'b'], 'a,c'), { ids: ['a'], unknown: ['c'], remembered: false })
   assert.deepEqual(parseTargets([], 'all'), { ids: [], unknown: [], remembered: false })
+})
+
+check('the remembered device survives a fresh process, and a stale one is ignored', () => {
+  // Restart used to forget the choice, so the default silently became "whichever
+  // hdc printed first" — exactly when a second phone was plugged in.
+  const dir = mkdtempSync(join(tmpdir(), 'harmony-state-'))
+  const saved = process.env.DSH_HARMONY_STATE
+  process.env.DSH_HARMONY_STATE = join(dir, 'state.json')
+  try {
+    clearLastDevice()
+    assert.equal(getLastDevice(), undefined)
+    setLastDevice(' 009181a30445c91d ')
+    assert.equal(getLastDevice(), '009181a30445c91d', 'trimmed')
+    assert.ok(hasStateFile())
+    reloadSelection()
+    assert.equal(getLastDevice(), '009181a30445c91d', 'read back from disk')
+    // A remembered device that is gone must not become the target.
+    assert.deepEqual(parseTargets(['other'], undefined, getLastDevice()), { ids: ['other'], unknown: [], remembered: false })
+    assert.deepEqual(parseTargets(['other', '009181a30445c91d'], undefined, getLastDevice()), { ids: ['009181a30445c91d'], unknown: [], remembered: true })
+    clearLastDevice()
+    reloadSelection()
+    assert.equal(getLastDevice(), undefined, 'cleared on disk too')
+  } finally {
+    if (saved === undefined) delete process.env.DSH_HARMONY_STATE
+    else process.env.DSH_HARMONY_STATE = saved
+  }
 })
 
 check('parseDeviceMatrix turns a per-device plan into actions', () => {
