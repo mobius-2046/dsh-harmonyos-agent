@@ -1589,6 +1589,15 @@ check('a failed run is summarised in a few lines and the full log goes to a file
   assert.deepEqual(brief.attribution.kind, 'device', 'the failure is classified, not just quoted')
 })
 
+check('the badge poll interval comes from settings, not a hard-coded constant', () => {
+  const server = readFileSync(new URL('../lib/hilog.js', import.meta.url), 'utf8')
+  assert.ok(server.includes('values.devicePollSeconds'), 'the route reads the preference')
+  assert.ok(server.includes('pollMs,'), 'the response carries it')
+  const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.ok(client.includes('Math.min(DEVICE_POLL_OPEN, pollMs.current)'), 'an open popover still polls fast')
+  assert.ok(client.includes("numberRow('devicePollSeconds'"), 'the settings page can change it')
+})
+
 check('doctor also reports the plugin itself, not only the toolchain', () => {
   const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
   assert.ok(source.includes("rows.push({ name: '偏好文件'"), 'the settings file is reported')

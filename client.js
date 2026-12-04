@@ -327,6 +327,8 @@ window.__ModuleLoader__.load({
       settingsLogsSecondsHint: '抓日志默认往回看几秒',
       settingsLogsView: '默认视图',
       settingsLogsViewHint: '先看摘要，还是直接看原始日志',
+      settingsDevicePoll: '设备徽标刷新（秒）',
+      settingsDevicePollHint: '没打开面板时，多久查一次设备有没有插上；插拔不频繁可以调大',
       settingsHdcSource: '用哪个 hdc',
       settingsHdcSourceHint: '默认跟 DevEco 正在用的那个保持一致。换成 SDK 或最新 DevEco 会重启 hdc 服务，DevEco 会提示一次重新连接。',
       settingsOption_hdcSource_auto: 'auto（跟运行中的服务）',
@@ -486,6 +488,8 @@ window.__ModuleLoader__.load({
       settingsLogsSecondsHint: 'How far back a log capture looks',
       settingsLogsView: 'Default view',
       settingsLogsViewHint: 'Summary first, or the raw lines',
+      settingsDevicePoll: 'Device badge refresh (s)',
+      settingsDevicePollHint: 'How often to look for attached devices while the popover is closed',
       settingsHdcSource: 'Which hdc',
       settingsHdcSourceHint: 'Defaults to the binary the running service already uses. Switching to the SDK or newest DevEco restarts the service, and DevEco asks to reconnect once.',
       settingsOption_hdcSource_auto: 'auto (running service)',
@@ -2097,6 +2101,7 @@ window.__ModuleLoader__.load({
         group('settingsGroupLogs', [
           numberRow('logsSeconds', 'settingsLogsSeconds', 'settingsLogsSecondsHint'),
           selectRow('logsView', 'settingsLogsView', 'settingsLogsViewHint', ['summary', 'raw']),
+          numberRow('devicePollSeconds', 'settingsDevicePoll', 'settingsDevicePollHint'),
         ]),
 
         h('div', { className: 'hs-foot' },
@@ -2158,6 +2163,9 @@ window.__ModuleLoader__.load({
       // are only fetched while the popover is open, and at most every 15 s.
       const openRef = React.useRef(open)
       const detailsAt = React.useRef(0)
+      // The host decides how often to ask (settings → 设备徽标刷新); the
+      // constant here is only the fallback for an older host.
+      const pollMs = React.useRef(DEVICE_POLL_CLOSED)
       const load = React.useCallback(async () => {
         const wantDetails = openRef.current === true && Date.now() - detailsAt.current > 15_000
         try {
@@ -2198,6 +2206,7 @@ window.__ModuleLoader__.load({
           const preferred = typeof data.preferred === 'string' && devices.includes(data.preferred) ? data.preferred : (devices[0] ?? null)
           const fresh = Array.isArray(data.details) && data.details.length > 0
           if (fresh) detailsAt.current = Date.now()
+          if (Number.isFinite(data.pollMs) && data.pollMs >= 5000) pollMs.current = data.pollMs
           setState((prev) => {
             // Without a details fetch, keep the last known values for devices
             // that are still attached, so the popover does not blank out
@@ -2217,7 +2226,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         openRef.current = open
         load()
-        const timer = window.setInterval(load, open ? DEVICE_POLL_OPEN : DEVICE_POLL_CLOSED)
+        const timer = window.setInterval(load, open ? Math.min(DEVICE_POLL_OPEN, pollMs.current) : pollMs.current)
         return () => window.clearInterval(timer)
       }, [load, open])
       // Making a device the default is a host-side decision (the tool keeps the
