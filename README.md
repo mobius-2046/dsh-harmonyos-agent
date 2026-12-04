@@ -89,6 +89,7 @@ dsh plugin --profile desktop add file:<本目录>
 | `app` | `op=start/stop/clear/uninstall` 启停、清数据、卸载；`op=query` 查装没装、什么版本（只读） |
 | `doctor` | 一次查完 hdc（版本与运行中的服务是否同一个二进制）/ 设备 / SDK / hvigorw / 签名 / shared 产物 / ohpm；`fix: true` 时顺手修三类验得出的问题 |
 | `doctor` 失败行 | 追加「找过：…」，列出每个候选路径与是否存在（`explainResolution`） |
+| `doctor` 自身三行 | `偏好文件` / `文档索引`（几篇→几行、建库时间）/ `插件版本`（含 `engines.dsh` 要求） |
 | `sign` | 核对签名材料与证书有效期；`op=verify` 验已有签名；`op=rebuild` 让 hvigor 重签一次 |
 | `ui` | `dump` 读控件树；`find` 只查不点；`wait` 等文字出现/消失；`assert` 断言界面（文字、个数、指纹），`device=all` 逐台跑出一张表；`tap`/`input`/`key`/`swipe` 操作 |
 | `file` | `op=pull` 拉回、`op=send` 推上去；`op=ls` 列目录、`op=cat` 读文本开头、`op=du` 算目录大小（这三个只读，plan 模式下也能用） |

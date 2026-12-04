@@ -1571,6 +1571,15 @@ check('doctor reports the hdc server and can recycle it', () => {
   assert.ok(source.includes('DevEco 的连接会闪断'), 'the repair states the side effect')
 })
 
+check('doctor also reports the plugin itself, not only the toolchain', () => {
+  const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
+  assert.ok(source.includes("rows.push({ name: '偏好文件'"), 'the settings file is reported')
+  assert.ok(source.includes('await sqliteAvailable()'), 'the index row knows when sqlite is missing')
+  assert.ok(source.includes("rows.push({ name: '文档索引'"), 'the docs index is reported')
+  assert.ok(source.includes("new URL('../package.json', import.meta.url)"), 'the version comes from the shipped manifest')
+  assert.ok(!/rows\.push\(\{ name: '偏好文件'[^\n]*password/i.test(source), 'no secret is ever read into a row')
+})
+
 check('tools survive a context whose services are not injected', async () => {
   // Cordis throws on property access for services the plugin did not declare,
   // and the tests' plain object could never reproduce that — the real host did,
