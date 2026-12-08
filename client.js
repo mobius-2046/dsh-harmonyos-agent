@@ -692,7 +692,20 @@ window.__ModuleLoader__.load({
       ".hl-src{padding:0;border:0;background:none;color:var(--dsw-alias-brand-primary);font:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}",
       ".hl-src:hover{text-decoration-style:solid}",
       ".hl-jump{padding:4px 10px;font-size:11.5px;color:var(--dsw-alias-label-secondary);border-top:1px solid var(--dsw-alias-border-l1)}",
-      ".cd-code{flex:1;margin:0;padding:10px 12px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:18px;color:var(--dsw-alias-label-primary);white-space:pre}",
+      ".cd-code{flex:1;margin:0;padding:10px 12px 10px 0;overflow:auto;counter-reset:cdline;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:18px;color:var(--dsw-alias-label-primary);white-space:pre}",
+      ".cd-line{display:block;position:relative;min-height:18px;padding-left:46px;counter-increment:cdline}",
+      ".cd-line::before{content:counter(cdline);position:absolute;left:0;width:34px;text-align:right;color:var(--dsw-alias-label-secondary);opacity:.5}",
+      ".cd-line-hit{background:color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent)}",
+      ".cd-note{color:var(--dsw-alias-label-secondary);font-style:italic}",
+      ".hl-ets{flex:1;min-height:0;overflow:auto;background:var(--dsw-alias-bg-layer-1)}",
+      ".cd-tok-keyword{color:#8250df}",
+      ".cd-tok-string{color:#0a7d4f}",
+      ".cd-tok-comment{color:#8b949e;font-style:italic}",
+      ".cd-tok-number{color:#b35900}",
+      ".cd-tok-decorator{color:#cf222e}",
+      ".cd-tok-type{color:#0550ae}",
+      ".cd-tok-op{color:var(--dsw-alias-label-secondary)}",
+      "@media (prefers-color-scheme: dark){.cd-tok-keyword{color:#c792ea}.cd-tok-string{color:#a5d6a7}.cd-tok-comment{color:#7d8590}.cd-tok-number{color:#f2b56b}.cd-tok-decorator{color:#ff7b72}.cd-tok-type{color:#79c0ff}}",
       ".cd-hint{padding:16px;color:var(--dsw-alias-label-secondary);line-height:20px}",
       ".cd-error{padding:10px 12px;color:var(--dsw-alias-state-error-primary);line-height:19px}",
       ".cd-sym{border-bottom:1px solid var(--dsw-alias-border-l1);max-height:132px;overflow:auto}",
@@ -788,6 +801,125 @@ window.__ModuleLoader__.load({
      * @param {object} props slot props carrying the translator.
      * @returns {object} page element.
      */
+    /* @highlight-start Tokens used by the read-only code panel; kept here so the
+     * browser build and the Node self-test tokenize the same way. */
+    const ARKTS_KEYWORDS = new Set(('class const let var function return if else for while do switch case '
+      + 'break continue new this super import export from as async await try catch finally throw typeof '
+      + 'instanceof in of void null undefined true false interface struct enum extends implements public '
+      + 'private protected static readonly abstract override namespace type declare module get set default '
+      + 'yield delete').split(' '))
+
+    /**
+     * Split ArkTS source into per-line tokens for syntax colouring.
+     * @param {string} source file text.
+     * @returns {Array<Array<{ text: string, cls: string }>>} one array per line.
+     */
+    function highlightArkTs(source) {
+      const lines = []
+      let line = []
+      let index = 0
+      let block = false
+      let quote = ''
+      const push = (text, cls) => {
+        if (text !== '') line.push({ text, cls })
+      }
+      const isWord = (ch) => typeof ch === 'string' && /[A-Za-z0-9_$]/.test(ch)
+      while (index < source.length) {
+        const ch = source[index]
+        if (ch === '\n') {
+          lines.push(line)
+          line = []
+          index += 1
+          continue
+        }
+        if (block) {
+          const end = source.indexOf('*/', index)
+          const eol = source.indexOf('\n', index)
+          if (end !== -1 && (eol === -1 || end < eol)) {
+            push(source.slice(index, end + 2), 'comment')
+            block = false
+            index = end + 2
+            continue
+          }
+          const stop = eol === -1 ? source.length : eol
+          push(source.slice(index, stop), 'comment')
+          index = stop
+          continue
+        }
+        if (quote !== '') {
+          let cursor = index
+          while (cursor < source.length) {
+            const mark = source[cursor]
+            if (mark === '\\') {
+              cursor += 2
+              continue
+            }
+            if (mark === '\n') break
+            if (mark === quote) break
+            cursor += 1
+          }
+          if (source[cursor] === quote) {
+            push(source.slice(index, cursor + 1), 'string')
+            quote = ''
+            index = cursor + 1
+          } else {
+            push(source.slice(index, cursor), 'string')
+            index = cursor
+          }
+          continue
+        }
+        if (ch === '/' && source[index + 1] === '/') {
+          const end = source.indexOf('\n', index)
+          const stop = end === -1 ? source.length : end
+          push(source.slice(index, stop), 'comment')
+          index = stop
+          continue
+        }
+        if (ch === '/' && source[index + 1] === '*') {
+          // Leave index on the slash: the block branch below consumes the marker
+          // together with the text, so a line holds one comment token, not two.
+          block = true
+          continue
+        }
+        if (ch === '"' || ch === "'" || ch === '`') {
+          quote = ch
+          continue
+        }
+        if (ch === '@' && isWord(source[index + 1])) {
+          let cursor = index + 1
+          while (isWord(source[cursor])) cursor += 1
+          push(source.slice(index, cursor), 'decorator')
+          index = cursor
+          continue
+        }
+        if (/[0-9]/.test(ch)) {
+          let cursor = index + 1
+          while (cursor < source.length && /[0-9A-Fa-fxX._]/.test(source[cursor])) cursor += 1
+          push(source.slice(index, cursor), 'number')
+          index = cursor
+          continue
+        }
+        if (isWord(ch)) {
+          let cursor = index + 1
+          while (isWord(source[cursor])) cursor += 1
+          const word = source.slice(index, cursor)
+          push(word, ARKTS_KEYWORDS.has(word) ? 'keyword' : (/^[A-Z]/.test(word) ? 'type' : 'plain'))
+          index = cursor
+          continue
+        }
+        if ('+-*/%=<>!&|^~?:'.includes(ch)) {
+          push(ch, 'op')
+          index += 1
+          continue
+        }
+        push(ch, 'plain')
+        index += 1
+      }
+      lines.push(line)
+      return lines
+    }
+    /* @highlight-end */
+
     function CodePage(props) {
       const t = React.useMemo(() => translator(props.t), [props.t])
       const [root, setRoot] = React.useState(() => {
@@ -957,12 +1089,51 @@ window.__ModuleLoader__.load({
               openPath === '' ? h('div', { className: 'cd-hint' }, t('codeHint')) : null,
               openPath === '' ? null : h('div', { className: 'cd-path' }, jumpLine > 0 ? `${openPath}:${jumpLine}` : openPath),
               file === null || openPath === '' ? null : file.ok === true
-                ? h('pre', { className: 'cd-code' }, file.truncated ? `${file.text}\n\n… (${t('codeTooLarge')})` : file.text)
+                ? h('pre', { className: 'cd-code' },
+                  renderCodeLines(highlightArkTs(file.text), jumpLine),
+                  file.truncated ? h('div', { className: 'cd-line cd-note' }, `… (${t('codeTooLarge')})`) : null)
                 : h('div', { className: 'cd-error' }, file.error),
             ),
           )
           : null,
       )
+    }
+
+    /**
+     * Render highlighted source as one block per line, marking the jump target.
+     * @param {Array<Array<{ text: string, cls: string }>>} lines tokenised source.
+     * @param {number} jumpLine 1-based line to highlight, 0 for none.
+     * @returns {Array<object>} React children for a <pre>.
+     */
+    function renderCodeLines(lines, jumpLine) {
+      return lines.map((tokens, lineIndex) => h('div', {
+        key: lineIndex,
+        className: 1 + lineIndex === jumpLine ? 'cd-line cd-line-hit' : 'cd-line',
+      }, tokens.length === 0
+        ? '\u200b'
+        : tokens.map((token, tokenIndex) => h('span', { key: tokenIndex, className: `cd-tok-${token.cls}` }, token.text))))
+    }
+
+    /**
+     * Read-only ArkTS viewer handed to dsh-better-sidebar's file-viewer registry.
+     * Its built-in editor ships no ArkTS grammar, so .ets files rendered as plain
+     * text; this reuses the code panel's tokenizer so both surfaces look alike.
+     * @param {object} props viewer contract: content, path, line, onReload.
+     * @returns {object}
+     */
+    function EtsViewer(props) {
+      const content = typeof props.content === 'string' ? props.content : ''
+      const line = typeof props.line === 'number' ? props.line : 0
+      const lines = React.useMemo(() => highlightArkTs(content), [content])
+      const host = React.useRef(null)
+      React.useEffect(() => {
+        const node = host.current
+        if (node === null) return
+        const hit = node.querySelector('.cd-line-hit')
+        if (hit !== null && typeof hit.scrollIntoView === 'function') hit.scrollIntoView({ block: 'center' })
+      }, [content, line])
+      return h('div', { className: 'hl-ets', ref: host },
+        h('pre', { className: 'cd-code' }, lines.length === 0 ? '\u200b' : renderCodeLines(lines, line)))
     }
 
     function LogsPage(props) {
@@ -2395,30 +2566,6 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /**
-     * Sidebar icon for the code page: angle brackets.
-     * @param {{ size?: number }} props icon size.
-     * @returns {object} svg element.
-     */
-    function CodeIcon(props) {
-      const size = typeof props.size === 'number' ? props.size : 16
-      return h('svg', {
-        width: size,
-        height: size,
-        viewBox: '0 0 16 16',
-        fill: 'none',
-        'aria-hidden': 'true',
-        focusable: 'false',
-      },
-      h('path', {
-        d: 'M5.6 4.2 2.8 8l2.8 3.8M10.4 4.2 13.2 8l-2.8 3.8',
-        stroke: 'currentColor',
-        strokeWidth: 1.25,
-        strokeLinecap: 'round',
-        strokeLinejoin: 'round',
-      }))
-    }
-
     return {
       inject: ['slots', 'locale'],
       // Plain-JS render internals exercised by harmony-logs-selftest.mjs; the
@@ -2442,18 +2589,80 @@ window.__ModuleLoader__.load({
 
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
-          id: 'harmony-code',
-          order: 30,
-          locale: NS,
-          label: () => t('codePanel'),
-        }, CodeIcon))
-        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-          name: 'sidebar.panellist',
           id: PANEL_ID,
           order: 20,
           locale: NS,
           label: () => t('panel'),
         }, PanelIcon))
+
+        // ArkTS files opened from the file tree or jumped to from a log line go through
+        // dsh-better-sidebar's file-viewer registry. Its editor has no ArkTS grammar, so
+        // claim .ets with the same tokenizer the code panel uses.
+        const fileViewers = (() => {
+          try { return ctx.get?.('betterSidebar') ?? ctx.betterSidebar } catch { return undefined }
+        })()
+        if (fileViewers && typeof fileViewers.registerFileViewer === 'function') {
+          try {
+            ctx.effect(() => fileViewers.registerFileViewer({
+              id: 'harmony-ets',
+              title: () => t('codePanel'),
+              exts: ['ets'],
+              priority: 20,
+              fetchStrategy: 'fsRead',
+              component: EtsViewer,
+            }), 'harmony: ets file viewer')
+          } catch (error) {
+            ctx.logger?.warn?.(`harmony ets viewer: ${error.message}`)
+          }
+        }
+
+        // The code page gets the same treatment: an entry beside the conversation, so
+        // reading a stack that points at Index.ets does not require leaving the chat.
+        let codeDocked = false
+        const codeSidebar = (() => {
+          try { return ctx.get?.('betterSidebar') ?? ctx.betterSidebar } catch { return undefined }
+        })()
+        if (codeSidebar && typeof codeSidebar.registerTab === 'function') {
+          try {
+            ctx.effect(() => codeSidebar.registerTab({
+              id: 'harmony-code',
+              title: () => t('codePanel'),
+              component: CodePage,
+            }), 'harmony-code: better-sidebar tab')
+            codeDocked = true
+          } catch (error) {
+            ctx.logger?.warn?.(`harmony code better-sidebar tab: ${error.message}`)
+          }
+        }
+        if (!codeDocked) ctx.inject(['sidebarRightTabs'], (tabCtx) => {
+          const disposers = []
+          try {
+            const tabs = tabCtx.sidebarRightTabs
+            if (!tabs || typeof tabs.register !== 'function') return
+            disposers.push(tabs.register({
+              id: 'harmony-code',
+              kind: 'harmony-code',
+              title: () => t('codePanel'),
+              guide: [{ id: 'harmony-code', order: 50, title: () => t('codePanel') }],
+            }))
+            disposers.push(tabCtx.slots.inject('sidebar.right.pane.tab', () => tabCtx.slots.register({
+              name: 'sidebar.right.pane.tab',
+              key: 'harmony-code',
+              locale: NS,
+            }, CodePage)))
+            disposers.push(tabCtx.slots.inject('sidebar.right.pane.tab.title', () => tabCtx.slots.register({
+              name: 'sidebar.right.pane.tab.title',
+              key: 'harmony-code',
+            }, () => t('codePanel'))))
+          } catch (error) {
+            tabCtx.logger?.warn?.(`harmony code right tab: ${error.message}`)
+          }
+          return () => {
+            for (const dispose of disposers.reverse()) {
+              try { dispose?.() } catch { /* already gone */ }
+            }
+          }
+        })
 
         // Two hosts can dock the log page beside the conversation. dsh-better-sidebar,
         // when installed, owns the richer tab bar and is the nicer place to be; the

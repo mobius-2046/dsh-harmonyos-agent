@@ -235,6 +235,29 @@ DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.l
 
 **改动面**：`client.js`（双注册 + 一行 info 日志）、`scripts/selftest.mjs`（一条新断言）、README、CHANGELOG。
 
+## 界面：去掉左侧「代码」入口 + ArkTS 语法高亮（用户 2026-12-07 提出，今晚做）
+
+**要解决的问题**：①日志、代码两个入口分处两侧——日志在右栏、代码在左侧列表，看同一个问题要在两处之间切；
+②代码面板是纯文本，没有 DevEco 那样的配色，扫读 ArkTS 时找不到类名/字符串/注释的边界。
+
+**做法**：
+- 入口：摘掉 `ctx.slots.inject('sidebar.panellist', … id: 'harmony-code', order: 30)` 这一项与不再使用的 `CodeIcon`；
+  `main` 下的 `CodePage` 保留（日志里点 `文件:行` 仍然跳它）。同时把 `CodePage` 也注册成右栏标签
+  （`betterSidebar.registerTab` 优先、宿主 `sidebarRightTabs` 兜底，与日志同一套双注册），代码与日志并列在右侧。
+- 高亮：新增 `highlightArkTs(source)`（纯函数，放 `client.js` 或 `lib/highlight.js`，无第三方依赖），按 DevEco 配色分七类：
+  关键字（`class/const/let/async/await/export/import/return/new/this/interface/struct/enum/extends/implements` 等）、
+  字符串（含模板串与转义）、注释（`//` 与跨行 `/* */`，用状态机跨行保持）、数字、装饰器（`@Entry`/`@State`）、
+  类型名（首字母大写的标识符）、运算符与标点。渲染仍是 `<pre>`，每行一个 `.cd-line`，token 包 `<span class="cd-tok-*">`；
+  跳转到的行整行加 `.cd-line-hit` 浅色背景。CSS 只用 `--dsw-alias-*` token，深浅色都成立。
+
+**验收**：①左侧列表不再有「代码」图标，右栏出现「代码」标签且内容与主区一致；②打开一个真实 `.ets`（例如
+`samples/hello-app/entry/src/main/ets/pages/Index.ets`）目视检查：关键字/字符串/注释/装饰器/类名各自有颜色，
+块注释跨行不断色；③从日志点 `Index.ets:42` 跳过去，目标行有底色；④自测新增三条——分词器分类正确（含跨行注释）、
+左侧不再注册 `harmony-code`、右栏双路径互斥。
+
+**改动面**：`client.js`（摘一项注册、加右栏双注册、分词器 + 渲染 + CSS）、`scripts/selftest.mjs`（三条断言）、
+README「打开代码面板」段、CHANGELOG。预计 1 小时，含真机/视觉检查与一次重启。
+
 ## 设置页（0.60.0 Host + 0.61.0 客户端已交付；P1 项见下）：把散落在命令参数里的东西收进设置（用户 2026-12-02 提出，参考 dsh-bloom-theme）
 
 借鉴对象是已装的 `dsh-bloom-theme`（`src/settings.ts` + `src/detail.ts`）：它把下拉里塞不下的细节收进

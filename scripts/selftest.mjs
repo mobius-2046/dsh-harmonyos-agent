@@ -1934,6 +1934,60 @@ check('every op the code handles is in the schema enum', () => {
   const missing = [...handled].filter((op) => !enumValues.has(op))
   assert.deepEqual(missing, [], `ops handled but missing from the enum: ${missing.join(', ')}`)
 })
+check('the ArkTS tokenizer colours keywords, strings, comments and decorators', () => {
+  // The code panel is browser-only, so the tokenizer is extracted from the
+  // factory body between markers and exercised here instead of imported.
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  const start = source.indexOf('/* @highlight-start')
+  const end = source.indexOf('/* @highlight-end */')
+  assert.ok(start !== -1 && end > start, 'tokenizer markers exist')
+  const body = source.slice(start, end)
+  const { highlightArkTs } = new Function(`${body}\nreturn { highlightArkTs }`)()
+  const sample = [
+    '/** doc block',
+    ' * still a comment',
+    ' */',
+    '@Entry',
+    '@Component',
+    'struct Counter {',
+    "  msg: string = 'hello'",
+    '  count: number = 42',
+    '}',
+  ].join('\n')
+  const lines = highlightArkTs(sample)
+  const kinds = (line) => line.map((token) => token.cls)
+  assert.deepEqual(kinds(lines[0]), ['comment'], 'block comment starts a comment line')
+  assert.deepEqual(kinds(lines[1]), ['comment'], 'the comment survives the line break')
+  assert.deepEqual(kinds(lines[2]), ['comment'], 'closing marker is still comment')
+  assert.ok(kinds(lines[3]).includes('decorator'), '@Entry is a decorator')
+  assert.ok(kinds(lines[5]).includes('keyword'), 'struct is a keyword')
+  assert.ok(kinds(lines[5]).includes('type'), 'Counter is a type')
+  const value = lines[6]
+  assert.ok(kinds(value).includes('string'), 'the literal is a string token')
+  assert.ok(value.some((token) => token.text === 'msg' && token.cls === 'plain'), 'identifiers stay plain')
+  assert.ok(kinds(lines[7]).includes('number'), '42 is a number token')
+  assert.equal(lines.length, sample.split('\n').length, 'one token list per line')
+})
+check('the code page moved out of the left sidebar into a right-hand tab', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.equal(/name: 'sidebar\.panellist',\s*id: 'harmony-code'/.test(source), false,
+    'no left-hand list entry for the code page')
+  assert.equal(/CodeIcon/.test(source), false, 'the icon became unused and was removed')
+  assert.match(source, /id: 'harmony-code',\s*title: \(\) => t\('codePanel'\),\s*component: CodePage/,
+    'better-sidebar path registers the code page')
+  assert.match(source, /guide: \[\{ id: 'harmony-code', order: 50/, 'shell fallback path registers it too')
+  assert.match(source, /key: 'harmony-code',\s*locale: NS,/, 'the body slot is keyed by the tab id')
+})
+check('an .ets file viewer is offered to dsh-better-sidebar with the ArkTS tokenizer', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(source, /registerFileViewer\(\{\s*id: 'harmony-ets',\s*title: \(\) => t\('codePanel'\),\s*exts: \['ets'\],\s*priority: 20,\s*fetchStrategy: 'fsRead',\s*component: EtsViewer/,
+    'the viewer is registered for .ets with the fsRead strategy')
+  assert.match(source, /function EtsViewer\(props\)[\s\S]{0,900}highlightArkTs\(content\)/,
+    'the viewer colours the file with the code panel tokenizer')
+  assert.match(source, /function renderCodeLines\(lines, jumpLine\)/, 'line rendering is shared with the code page')
+  assert.match(source, /renderCodeLines\(highlightArkTs\(file\.text\), jumpLine\)/, 'the code page uses the shared renderer')
+  assert.equal(/fetchStrategy: 'custom'/.test(source), false, 'no custom fetcher: content arrives as a prop')
+})
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {
   console.log(`${result.ok ? 'ok  ' : 'FAIL'}  ${result.name}${result.ok ? '' : `\n      ${result.error}`}`)
