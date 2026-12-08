@@ -1,3 +1,9 @@
+## 0.73.3 — project 用工程根解析器
+
+- 修：`project` 之前用 `workingDir` 取目录，会退回会话目录（在插件目录里就报「那里没有 build-profile.json5」）。
+  改用与 build/sign 同一个 `projectRoot`：显式 `projectDir` > 设置页默认目录 > 会话目录，并向上找 `build-profile.json5`。
+- 自测 148/148。
+
 ## 0.73.2 — project 参数修正
 
 - 修：`project` 分支引用了不存在的 `params`（dispatch 里只有 `args`），真机调用报 `params is not defined`。
