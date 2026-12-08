@@ -74,13 +74,14 @@ dsh plugin --profile desktop add file:<本目录>
 | goal | `/goal <目标>；完成判据：<可观察结果>；验证方式：<命令>` | 持久目标 + 自动续跑；缺判据或验证方式会被拒绝，避免「一轮轮继续」 |
 | build | 关闭 plan 后的默认状态 | 直接改文件并构建验证 |
 
-## 十七个动作（`docs` 多一个 `compat` 子操作）
+## 十八个动作（`docs` 多一个 `compat` 子操作）
 
 | action | 做的事 |
 |---|---|
 | `build` | `hvigorw assembleHap`（`hsp: true` 时再跑 `assembleHsp`），返回产物、是否已签名、结构化错误 |
 | `compile` | 只做 ArkTS 类型检查，约是完整构建的一半时间 |
 | `deps` | `ohpm install --all`：改了 `oh-package.json5` 之后同步依赖 |
+| `project` | 一次读出工程骨架：bundleName 与版本、产品与 API、模块（类型/页数/ability/权限）、签名材料、依赖、产物；`view: "json"` 看全量 |
 | `run` | build → 装包 →（HSP）补依赖 → `aa start` → 抓日志，五段结论；缺 shared 产物时自动补建一次；`matrix` 可按设备分工；plan 模式下拒绝 |
 | `devices` | 列出设备与机型、API、电量、温度、内存、存储 |
 | `deploy` | 装指定 `.hap`，可选拉起；支持多设备 |

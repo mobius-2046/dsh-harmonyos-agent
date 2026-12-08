@@ -14,6 +14,7 @@ const fsUtimes = (file, ms) => utimesSync(file, new Date(ms), new Date(ms))
 import { isAbsolute, join } from 'node:path'
 import { apply, SKILLS } from '../index.js'
 import { harmonyPreset } from '../lib/preset.js'
+import { parseJson5Loose, readProjectModel, formatProjectModel } from '../lib/projectmodel.js'
 import { createBudget } from '../lib/budget.js'
 import { createLogRoutes } from '../lib/hilog.js'
 import { parseDeviceInfo } from '../lib/deviceinfo.js'
@@ -92,7 +93,7 @@ check('parameters is an object-root JSON Schema with action required', () => {
 })
 
 check('action enum covers every documented action', () => {
-  assert.deepEqual([...tool.parameters.properties.action.enum].sort(), ['app', 'build', 'compile', 'crash', 'db', 'deploy', 'deps', 'devices', 'docs', 'doctor', 'file', 'logs', 'run', 'screenshot', 'sign', 'trace', 'ui'])
+  assert.deepEqual([...tool.parameters.properties.action.enum].sort(), ['app', 'build', 'compile', 'crash', 'db', 'deploy', 'deps', 'devices', 'docs', 'doctor', 'file', 'logs', 'project', 'run', 'screenshot', 'sign', 'trace', 'ui'])
 })
 
 check('op covers the four app lifecycle operations and the five ui operations', () => {
@@ -1999,6 +2000,56 @@ check('both right-hand tabs carry a 16px line icon', () => {
   assert.match(source, /strokeWidth: 1\.5/, 'stroke weight matches the shell icon set')
   assert.equal(/emoji|\p{Emoji}/u.test(''), false, 'placeholder: icons are vector, not emoji glyphs')
 })
+// ---------- 工程模型：JSON5 解析与工程字段 ----------
+const json5 = parseJson5Loose(`{
+  // 注释里有 // 和 /* 都不该影响解析
+  "app": {
+    bundleName: 'com.example.demo', // 尾逗号与单引号
+    versionName: "1.0.0",
+    icon: "$media:app_icon_new",
+    abilities: [{ name: 'EntryAbility', srcEntry: './ets/entryability/EntryAbility.ets', },],
+  },
+}`)
+check('JSON5 解析：注释/单引号/尾逗号/无引号键', () => {
+  assert.equal(json5.app.bundleName, 'com.example.demo')
+  assert.equal(json5.app.abilities[0].name, 'EntryAbility')
+})
+check('JSON5 解析：字符串里的冒号不被当成键（$media 回归）', () => {
+  assert.equal(json5.app.icon, '$media:app_icon_new')
+  assert.equal(json5.app.versionName, '1.0.0')
+})
+check('JSON5 解析：语法错误给出可读行号', () => {
+  assert.throws(() => parseJson5Loose('{ a: }', 'x.json5'), /x\.json5 第 1 行/)
+})
+
+const modelRoot = mkdtempSync(join(tmpdir(), 'dsh-harmony-model-'))
+mkdirSync(join(modelRoot, 'AppScope'), { recursive: true })
+writeFileSync(join(modelRoot, 'AppScope', 'app.json5'), `{ "app": { "bundleName": "com.example.model", "versionName": "9.9.9", "icon": "$media:app_icon" } }`)
+writeFileSync(join(modelRoot, 'build-profile.json5'), `{
+  "app": {
+    "signingConfigs": [{ "name": "default", "type": "HarmonyOS", "material": { "storeFile": "a.p12", "certpath": "a.cer", "profile": "a.p7b", "keyAlias": "x" } }],
+    "products": [{ "name": "default", "runtimeOS": "HarmonyOS", "compileSdkVersion": 12, "signingConfig": "default" }],
+  },
+  "modules": [{ "name": "entry", "srcPath": "./entry" }],
+}`)
+mkdirSync(join(modelRoot, 'entry', 'src', 'main', 'resources', 'base', 'profile'), { recursive: true })
+writeFileSync(join(modelRoot, 'entry', 'src', 'main', 'module.json5'), `{ "module": { "name": "entry", "type": "entry", "abilities": [{ "name": "EntryAbility" }], "requestPermissions": [{ "name": "ohos.permission.INTERNET" }] } }`)
+writeFileSync(join(modelRoot, 'entry', 'src', 'main', 'resources', 'base', 'profile', 'main_pages.json'), JSON.stringify({ src: ['pages/Index', 'pages/Detail'] }))
+writeFileSync(join(modelRoot, 'oh-package.json5'), `{ "dependencies": { "extra": "1.0.0" } }`)
+
+const model = readProjectModel({ root: modelRoot })
+check('工程模型：bundleName/产品 API/签名材料/模块与页数', () => {
+  assert.equal(model.app.bundleName, 'com.example.model')
+  assert.equal(model.products[0].compileSdkVersion, 12)
+  assert.equal(model.signing[0].hasCert, true)
+  assert.equal(model.modules[0].pages, 2)
+})
+check('工程模型：权限计数，摘要不列全部模块', () => {
+  assert.equal(model.modules[0].permissions, 1)
+  assert.ok(formatProjectModel(model).includes('模块 1：entry(entry)'))
+  assert.ok(!formatProjectModel(model).includes('另有'))
+})
+
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {
   console.log(`${result.ok ? 'ok  ' : 'FAIL'}  ${result.name}${result.ok ? '' : `\n      ${result.error}`}`)
