@@ -1,3 +1,9 @@
+## 0.73.1 — 结果统一带 action
+
+- 修：`project` 的结果缺 `action` 字段，被宿主按 `output.schema` 拒掉（报 `missing required property "value.action"`）。
+  现在在 `execute` 这一层统一补上，不再靠十五个分支各自记得。
+- 自测 148/148（新增「执行结果必须带 action」与 schema 边界断言）。
+
 ## 0.73.0 — 界面评审技能
 
 - 新增技能 `harmony-uiux`：断点与栅格（320/600/840vp）、尺寸与字号下限、8vp 间距、对比度、40vp 触控热区、

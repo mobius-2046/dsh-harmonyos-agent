@@ -1846,7 +1846,7 @@ check('tool output survives the host serializer', () => {
   assert.equal(jsonSafe(new Date('2026-12-02T00:00:00Z')), '2026-12-02T00:00:00.000Z')
   assert.equal(jsonSafe(Number.NaN), 'NaN')
   const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
-  assert.match(source, /return jsonSafe\(await this\.dispatch\(args, exec\)\)/, 'every action goes through the boundary')
+  assert.match(source, /return jsonSafe\(\{ action: args\.action, \.\.\.value \}\)/, 'every action goes through the boundary')
 })
 check('preferences reject bad values instead of poisoning later calls', () => {
   // A hand-edited file must degrade to "this row is ignored", never to a broken
@@ -2049,6 +2049,14 @@ check('工程模型：权限计数，摘要不列全部模块', () => {
   assert.equal(model.modules[0].permissions, 1)
   assert.ok(formatProjectModel(model).includes('模块 1：entry(entry)'))
   assert.ok(!formatProjectModel(model).includes('另有'))
+})
+
+// 输出 schema 要求每个结果都带 action：execute 统一补，别指望每个分支自己记得。
+check('execute 统一补 action 字段（project 漏填的回归）', async () => {
+  const exec = { workingDirectory: { get: () => process.cwd() } }
+  const value = await tool.execute({ action: 'devices' }, exec)
+  assert.equal(value.action, 'devices')
+  assert.equal(typeof value.summary, 'string')
 })
 
 const failed = results.filter((result) => !result.ok)
