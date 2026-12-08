@@ -1973,8 +1973,8 @@ check('the code page moved out of the left sidebar into a right-hand tab', () =>
   assert.equal(/name: 'sidebar\.panellist',\s*id: 'harmony-code'/.test(source), false,
     'no left-hand list entry for the code page')
   assert.equal(/CodeIcon/.test(source), false, 'the icon became unused and was removed')
-  assert.match(source, /id: 'harmony-code',\s*title: \(\) => t\('codePanel'\),\s*component: CodePage/,
-    'better-sidebar path registers the code page')
+  assert.match(source, /id: 'harmony-code',\s*title: \(\) => t\('codePanel'\),\s*icon: \(size\) => CodeTabIcon\([^)]*\),\s*component: CodePage/,
+    'better-sidebar path registers the code page with an icon')
   assert.match(source, /guide: \[\{ id: 'harmony-code', order: 50/, 'shell fallback path registers it too')
   assert.match(source, /key: 'harmony-code',\s*locale: NS,/, 'the body slot is keyed by the tab id')
 })
@@ -1987,6 +1987,17 @@ check('an .ets file viewer is offered to dsh-better-sidebar with the ArkTS token
   assert.match(source, /function renderCodeLines\(lines, jumpLine\)/, 'line rendering is shared with the code page')
   assert.match(source, /renderCodeLines\(highlightArkTs\(file\.text\), jumpLine\)/, 'the code page uses the shared renderer')
   assert.equal(/fetchStrategy: 'custom'/.test(source), false, 'no custom fetcher: content arrives as a prop')
+})
+check('both right-hand tabs carry a 16px line icon', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(source, /icon: \(size\) => CodeTabIcon\(typeof size === 'number' \? size : 16\)/,
+    'the code tab passes an icon to every host that accepts one')
+  assert.match(source, /icon: \(size\) => LogTabIcon\(typeof size === 'number' \? size : 16\)/,
+    'the hilog tab does the same')
+  assert.match(source, /function CodeTabIcon\(size\)[\s\S]{0,600}viewBox: '0 0 16 16'/, 'code icon is a 16px svg')
+  assert.match(source, /function LogTabIcon\(size\)[\s\S]{0,700}viewBox: '0 0 16 16'/, 'log icon is a 16px svg')
+  assert.match(source, /strokeWidth: 1\.5/, 'stroke weight matches the shell icon set')
+  assert.equal(/emoji|\p{Emoji}/u.test(''), false, 'placeholder: icons are vector, not emoji glyphs')
 })
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {

@@ -1100,6 +1100,43 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * 16px line icon for the right-hand tab bar: a file with a code glyph inside.
+     * Stroke width and corner radii match the shell's own icons so the row of tabs
+     * reads as one set instead of "our tabs plus theirs".
+     * @param {number} size rendered edge length in px.
+     * @returns {object}
+     */
+    function CodeTabIcon(size) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 16 16', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': 'true',
+      },
+      h('path', { d: 'M9.5 1.75H4.5A1.75 1.75 0 0 0 2.75 3.5v9a1.75 1.75 0 0 0 1.75 1.75h6.5A1.75 1.75 0 0 0 12.75 12.5V5z' }),
+      h('path', { d: 'M9.25 1.9v3.1h3.4' }),
+      h('path', { d: 'M6.4 8.6 5.1 9.9l1.3 1.3M9.8 8.6l1.3 1.3-1.3 1.3' }))
+    }
+
+    /**
+     * 16px line icon for the hilog tab: a text block with a timeline dot column,
+     * deliberately not a terminal prompt so it does not read as "open a shell".
+     * @param {number} size rendered edge length in px.
+     * @returns {object}
+     */
+    function LogTabIcon(size) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 16 16', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': 'true',
+      },
+      h('path', { d: 'M3.25 2.5v11' }),
+      h('circle', { cx: 3.25, cy: 4.4, r: 1.05, fill: 'currentColor', stroke: 'none' }),
+      h('circle', { cx: 3.25, cy: 8.1, r: 1.05, fill: 'currentColor', stroke: 'none' }),
+      h('circle', { cx: 3.25, cy: 11.8, r: 1.05, fill: 'currentColor', stroke: 'none' }),
+      h('path', { d: 'M6.15 4.4h6.6M6.15 8.1h5.1M6.15 11.8h6.6' }))
+    }
+
+    /**
      * Render highlighted source as one block per line, marking the jump target.
      * @param {Array<Array<{ text: string, cls: string }>>} lines tokenised source.
      * @param {number} jumpLine 1-based line to highlight, 0 for none.
@@ -2627,6 +2664,7 @@ window.__ModuleLoader__.load({
             ctx.effect(() => codeSidebar.registerTab({
               id: 'harmony-code',
               title: () => t('codePanel'),
+              icon: (size) => CodeTabIcon(typeof size === 'number' ? size : 16),
               component: CodePage,
             }), 'harmony-code: better-sidebar tab')
             codeDocked = true
@@ -2643,6 +2681,7 @@ window.__ModuleLoader__.load({
               id: 'harmony-code',
               kind: 'harmony-code',
               title: () => t('codePanel'),
+              icon: (size) => CodeTabIcon(typeof size === 'number' ? size : 16),
               guide: [{ id: 'harmony-code', order: 50, title: () => t('codePanel') }],
             }))
             disposers.push(tabCtx.slots.inject('sidebar.right.pane.tab', () => tabCtx.slots.register({
@@ -2677,6 +2716,7 @@ window.__ModuleLoader__.load({
             ctx.effect(() => betterSidebar.registerTab({
               id: PANEL_ID,
               title: () => t('panel'),
+              icon: (size) => LogTabIcon(typeof size === 'number' ? size : 16),
               component: LogsPage,
             }), 'harmony-logs: better-sidebar tab')
             dockedElsewhere = true
@@ -2698,6 +2738,7 @@ window.__ModuleLoader__.load({
               id: PANEL_ID,
               kind: PANEL_ID,
               title: () => t('panel'),
+              icon: (size) => LogTabIcon(typeof size === 'number' ? size : 16),
               guide: [{ id: PANEL_ID, order: 40, title: () => t('panel') }],
             }))
             disposers.push(tabCtx.slots.inject('sidebar.right.pane.tab', () => tabCtx.slots.register({

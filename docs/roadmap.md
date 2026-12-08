@@ -323,3 +323,33 @@ noopener 防止新页反向控制本页），文案后面带一个 `↗` 提示�
 
 **验收**：清空 `~/.dsh/dsh-harmony.json` → 设置页填工程目录与文档根 → 不开对话直接 `harmony action=doctor` 通过；
 把默认窗口改成 2 秒后 `harmony action=logs` 不传 `seconds` 也只抓 2 秒。
+
+## 参考调研：MoonlitDropOfBlood/dsh-deveco（2026-12-08，MIT）
+
+同赛道的另一个 DSH 鸿蒙插件（v0.11.0，npm `@duke-dsh-plugins/dsh-deveco`），能力与我们互补。下面按「值不值」排序，未开工。
+
+| 序号 | 能力 | 它的做法（已核） | 我们的现状 | 取舍 |
+|---|---|---|---|---|
+| A | 工程模型 `harmony_project` | 只读解析 `build-profile.json5` / `module.json5` / `app.json5`（JSON5），返回 bundle、products、modules/targets、Ability、权限、页面、依赖、产物与 Source Map 清单；签名只给名称/完整性 | 只有 `locate` 找工程 + 零散读取 | **值得做**。一次调用替代 4–6 次 grep+read，省 token；不碰设备，风险低。需决定 JSON5 解析：自写宽松解析（保持零依赖）还是引 `json5` |
+| B | ArkWeb 真实 DOM `harmony_web_dom` | 走 ArkWeb 自带 CDP：枚举 `webview_devtools_remote_<pid>`，按 CSS selector 取子树，`max_nodes`/`depth` 有界，只读 | 无（只有 uitest 无障碍树，拿不到 Web 内容） | **值得做**。纯只读、协议稳定；前提是应用 `setWebDebuggingAccess(true)`，验收时如实写「前提不满足则不可用」 |
+| C | 工具链优先级 | `PATH` 的 `devecocli` > CLT≥26 > Studio > SDK `hdc` 降级；三平台自发现 + 设置页徽章 | 只在 DevEco 安装根里找 hdc/hvigorw/ohpm/java，`hdcSource` 三选一 | **部分值得**：把「CLT 根」纳入搜索（`C:\Program Files\Huawei\Command Line Tools`、`%LOCALAPPDATA%\Huawei\Command Line Tools`）比引入 devecocli 更划算；devecocli 依赖先不做 |
+| D | ArkTS 运行时调试器 `harmony_debug` | `hdc fport tcp:<port> ark:<pid>@Debugger` + 裸 WebSocket（恰好六个 Java-WebSocket 头）+ CDP 风格 JSON-RPC（错误放 `result.code`）；源码断点靠 Hvigor Source Map v3；暂停自动通知 | 无 | **高价值高成本**。协议事实已公开在它的 `docs/arkts-debug-recon.md`（48KB），可据此自研；但要求 debug 签名应用、DevEco 不占用通道，验收受环境限制 |
+| E | DevEco 调试源取树（padding/margin/border 声明值） | `ark:<pid>@<bundle>` 通道，比 uitest 多声明值 | uitest 只有渲染后属性 | 暂不做：与 D 共用通道，先做 D 的收益更大 |
+| F | `.ets` 可编辑 + git 行级标记/blame | 官方 `remote.workspaceFiles.read` 分页；写回保留 EOL/BOM | 只读查看器（0.70.0） | 暂不做：编辑要处理并发写与中文输入法，收益低于 D |
+
+**用户决定（2026-12-08）**：D（ArkTS 调试器）搁置——现有测试机不支持断点调试，验不了的不做；JSON5 不引依赖，`harmony_project` 用自写的宽松解析（注释、尾逗号、单引号、无引号键），配单测。
+
+结论：先 A（工程模型）→ B（ArkWeb DOM）→ C 的 CLT 搜索部分；验收方式统一为「真机 + 真实工程，跑不通写未验证」。
+
+## 参考调研：ui-ux-pro-max 技能（2026-12-08）
+
+用户在 `C:\Users\wuwei\WorkBuddy\2026-12-08-14-51-46\ui-ux-pro-max-skill` 有一份通用 UI/UX 技能（32MB，含 `scripts/search.py` 本地检索、80 种风格、194 套配色、141 条 UX 规范、`references/pro-rules.md` 交付清单）。
+
+**不能直接装**：它是 Python + 独立数据目录的技能，23 个技术栈里**没有 ArkUI/ArkTS**，单位是 pt/dp、规则假设 Web/iOS/Android 生态；我们的插件是零依赖 Node bundle。
+
+**可融合的部分**（自写一份 `skills/harmony-uiux.md`，3–4KB，与现有四个技能同风格）：
+- 交付前清单（无障碍、触控热区、对比度、深色模式、图标一致、状态反馈）→ 去掉平台专属单位，改写成 ArkUI 可执行项（`accessibilityText`、`hitTestBehavior`、`$r('app.color.*')`、`animateTo` 时长）。
+- 具体数值不抄它的：以离线文档为准（`docs op=search "点击热区"` / `"对比度"` / `"动效时长"`），查不到就标注「待核对」，不编数字。
+- 技能里注明来源与边界：需要更广的设计检索时再读它的 `references/quick-reference.md`，不引入 Python 依赖。
+
+**顺带可做（低成本高价值）**：`ui op=audit`——用 `ui dump` 的 bounds 检查「可点击控件热区 < 40vp」「同一页面字号/圆角种类过多」这类可判定项，只报不报错；真机可验。
