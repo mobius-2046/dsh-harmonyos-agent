@@ -1,3 +1,9 @@
+## 0.73.2 — project 参数修正
+
+- 修：`project` 分支引用了不存在的 `params`（dispatch 里只有 `args`），真机调用报 `params is not defined`。
+- `view` 统一成一个参数（`summary` / `raw` / `json`），不再重复声明；`project` 用 `view: "json"` 拿全量。
+- 自测 148/148。
+
 ## 0.73.1 — 结果统一带 action
 
 - 修：`project` 的结果缺 `action` 字段，被宿主按 `output.schema` 拒掉（报 `missing required property "value.action"`）。

@@ -1307,7 +1307,7 @@ check('parseLogLine keeps level, tag and message', () => {
 
 check('logs exposes a view switch and summarises by default', () => {
   const schema = tools[0].parameters.properties
-  assert.deepEqual([...schema.view.enum], ['summary', 'raw'])
+  assert.deepEqual([...schema.view.enum], ['summary', 'raw', 'json'])
   const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
   assert.ok(
     source.includes("String(logsArgs.view ?? 'summary')") || source.includes("String(args.view ?? 'summary')"),
