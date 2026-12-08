@@ -40,6 +40,14 @@ export const SKILLS = [
       'Building a HAP, installing to a device or emulator, wiring signing, reading hilog after a failed run, or when a build/install fails with an opaque error. 编译不过、构建失败、装不上、真机签名报错、闪退要看日志时。',
   },
   {
+    file: './skills/harmony-uiux.md',
+    name: 'harmony-uiux',
+    description:
+      'ArkUI 界面评审标准：断点与栅格、尺寸与字号、8vp 间距、对比度、40vp 触控热区、加载/空/错误三态，以及用 harmony ui op=dump 量 bounds 的做法。',
+    whenToUse:
+      '写或评审 ArkUI 界面、用户说界面难用/太挤/字太小、做手机与平板适配，或要判断按钮热区够不够大时。',
+  },
+  {
     file: './skills/harmony-ohpm.md',
     name: 'harmony-ohpm',
     description:

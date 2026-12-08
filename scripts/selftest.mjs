@@ -600,7 +600,8 @@ check('inferTarget reads bundleName and mainElement', () => {
 
 check('every declared skill file exists with a non-empty body', () => {
   assert.ok(SKILLS.length >= 4)
-  for (const skill of SKILLS) {
+  assert.ok(SKILLS.some((skill) => skill.name === 'harmony-uiux'), 'harmony-uiux should ship')
+for (const skill of SKILLS) {
     const raw = readFileSync(new URL(skill.file, new URL('../index.js', import.meta.url)), 'utf8')
     const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
     assert.ok(body.length > 200, `${skill.name} body too small (${body.length} chars)`)
