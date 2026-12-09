@@ -3,7 +3,7 @@
 [![version](https://img.shields.io/github/v/release/mobius-2046/dsh-harmonyos-agent?label=version)](https://github.com/mobius-2046/dsh-harmonyos-agent/releases)
 [![license](https://img.shields.io/github/license/mobius-2046/dsh-harmonyos-agent)](LICENSE)
 [![platform](https://img.shields.io/badge/platform-Windows-0078D6)](#边界)
-[![actions](https://img.shields.io/badge/harmony%20actions-15-2f6fed)](#十五个动作)
+[![actions](https://img.shields.io/badge/harmony%20actions-19-2f6fed)](#十五个动作)
 
 把「改 ArkTS → 等编译 → 装真机 → 翻 hilog → 再改」这条循环，变成一句话交代：agent 自己跑完，并把证据（编译结论、安装结果、启动画面、日志）摆回你面前。
 
@@ -62,7 +62,7 @@ dsh plugin --profile desktop add file:<本目录>
 | 预设 `harmony` | 与官方 `standard` 同源的编码工具面，人格换成鸿蒙专家；运行时注册，不占用官方预设位 |
 | 命令 | `/build`（plan 停在半路时直接开工）、`/mode`（看当前 plan / goal 状态）、`/goal`（要求写清完成判据与验证方式）；`/plan` 是宿主内置 |
 | 技能 | `harmony-project`、`harmony-arkts`、`harmony-build-deploy`、`harmony-ohpm`、`harmony-uiux`（界面评审标准：断点、热区、三态） |
-| 工具 | 一个 `harmony`，十五个动作，见下表 |
+| 工具 | 一个 `harmony`，十九个动作，见下表 |
 | 日志面板 | 侧边栏 **hilog** 图标 → 全屏日志页：设备切换、级别/进程/关键字过滤、实时跟随、快照与对比 |
 | 设备徽标 | 侧边栏左下角的小手机图标：绿色胶囊=在线台数；点开看每台的机型、序列号、API、电量、温度、内存与存储 |
 
@@ -74,7 +74,7 @@ dsh plugin --profile desktop add file:<本目录>
 | goal | `/goal <目标>；完成判据：<可观察结果>；验证方式：<命令>` | 持久目标 + 自动续跑；缺判据或验证方式会被拒绝，避免「一轮轮继续」 |
 | build | 关闭 plan 后的默认状态 | 直接改文件并构建验证 |
 
-## 十八个动作（`docs` 多一个 `compat` 子操作）
+## 十九个动作（`docs` 多一个 `compat` 子操作）
 
 | action | 做的事 |
 |---|---|
@@ -100,6 +100,8 @@ dsh plugin --profile desktop add file:<本目录>
 | `docs` | 离线文档：`config` 配目录、`locate` 按文件名找页、`search` 查关键词（返回相对路径可直接 `read`）、`read` 读原文、`api` 查接口或模块（`@ohos.x`/`@kit.X`）的 `@since`、`compat` 查工程里的导入有没有超过目标 API |
 | `db` | 看应用自己的 SQLite：`op=list` 列出沙箱里的 `.db`，`op=tables` 一次给表清单、行数与列数，`op=query` 跑一条只读语句（拒一切写操作） |
 | `trace` | 抓一段 `hitrace`：返回事件类型与进程排行，原始 `.ftrace` 留给 perfetto |
+| `web` | 通过 CDP 看应用里的 ArkWeb：`op=list` 列页面、`op=dump` 读精简 DOM、`op=find` 按文字/选择器定位、`op=click` 按文字点（走 CDP，不用换算设备像素）、`op=eval` 跑一条只读表达式。前提是应用调了 `WebviewController.setWebDebuggingAccess(true)`（建议只在 debug 包加） |
+| `web` 失败时 | 设备上没有 `webview_devtools_remote` 套接字会直接说明「应用没开远程调试」，不会含糊地报连接失败 |
 
 多台设备有两种写法：`device="all"` 或 `device="a,b"` 设备列表；每台要做不同的事就用 `matrix`：
 

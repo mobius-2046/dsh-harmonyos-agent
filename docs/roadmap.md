@@ -68,6 +68,33 @@ DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.l
 
 验收：`sign op=report` 给出到期天数与 profile 匹配结论；`sign op=rebuild` 产出新 signed HAP 且 `verify` 通过；全仓 grep 不到任何密码字段。
 
+## ✅ ArkWeb DOM（2026-12-09 走通并交付 0.74.0）
+
+**背景**：设备 B 上没有 `webview_devtools_remote` 套接字——应用的 ArkWeb 没开远程调试，所以这条功能目前既不能实现也不能验证。
+用户决定：先自造工程把路走通，再考虑是否改他们的真实工程（m12789）。
+
+**验证步骤（先零改动跑通，再谈实现）**：
+
+1. 造最小验证工程 `samples/webview-demo`：ArkTS Stage 工程，`Index.ets` 放 `Web({ src: $rawfile('index.html'), controller })`，
+   `EntryAbility.onCreate` 里 `webview.WebviewController.setWebDebuggingAccess(true)`，rawfile 里放一个带按钮和文字的静态页。
+2. `harmony build` → `harmony deploy` → `harmony app op=start`，确认页面起来了。
+3. `hdc shell "grep devtools_remote /proc/net/unix"` 看到 `webview_devtools_remote_<pid>` 才算通。
+4. `hdc fport tcp:9222 localabstract:webview_devtools_remote_<pid>`，`curl http://127.0.0.1:9222/json/list` 拿到 title/url。
+5. CDP 验证两件事：`Runtime.evaluate` 读 `document.documentElement.outerHTML`（拿 DOM）；`Runtime.evaluate` 执行
+   `[...document.querySelectorAll('button')].find(b => b.textContent.includes('保存')).click()`（按文字点中），再读一次页面确认状态变了。
+6. 失败也要记清断在哪一步：没有套接字 / fport 失败 / 握手失败 / 有页面但拿不到 DOM。
+
+**验收**：上面第 5 步两项都成功，且能重复跑两次；任何一步失败都写清原因，不写「已支持」。
+
+**结果（2026-12-09 实测）**：`samples/webview-demo` 构建 13s，用 OpenHarmony 材料给 `com.example.webviewdemo` 单独签 profile+HAP，
+装到设备 B 后套接字 `@webview_devtools_remote_6290` 出现；`hdc fport` 转发后 `/json/list` 返回 `title=webview demo`；
+CDP 读到 `outerHTML`（770 字符、12 节点），按文字点「保存」后 `#state` 从 `idle` 变成 `saved count=1`，重复跑变成 `count=2`。
+已实现为 `harmony action=web`（`lib/webview.js`），真机上 list/dump/find/click/eval 全部验证通过。
+
+
+**预估改动面（通了之后）**：新 `lib/webview.js`（找 pid、fport、CDP 会话、超时与清理）+ `harmony` 新增 `web` 动作
+（`op=list/dump/find/click/eval`），plan 模式下只放行 `list/dump/find`。不引依赖，CDP 用现有 WebSocket 客户端或原生 `WebSocket`。
+
 ## 中期
 
 ### 5. hilog 面板可用性（0.28.0 已交付命名/导出/单条删除）

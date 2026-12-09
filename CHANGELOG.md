@@ -1,3 +1,18 @@
+## 0.74.0 — ArkWeb 调试通道（`web` 动作）
+
+自造工程 `samples/webview-demo` 把整条路走通之后才写进插件：
+
+- 设备侧：`setWebDebuggingAccess(true)` → `/proc/net/unix` 出现 `@webview_devtools_remote_<pid>`；
+  `hdc fport tcp:<port> localabstract:<socket>` 之后 `http://127.0.0.1:<port>/json/list` 能拿到页面目标。
+- 新增 `lib/webview.js`：套接字解析、空闲端口挑选、CDP 会话（请求/响应 + 超时）、DOM 快照表达式、
+  按文字/选择器定位、`Input.dispatchMouseEvent` 点击（CSS 像素，不猜 DPR）、只读表达式守卫。
+- 新增 `harmony action=web`：`op=list/dump/find/click/eval`；plan 模式只放行 `list/dump/find`，
+  `eval` 拒绝含 `fetch`/存储/cookie 等写入的表达式。
+- 顺带修掉 `deploy hap=<绝对路径>` 在没有工程上下文时崩在 `inferTarget(undefined)` 的问题（`lib/tools.js`）。
+- 真机实测（设备 B）：`dump` 12 个节点、`find` 命中 `保存` 中心 62,163、`click` 后 `state=idle → saved count=3`、
+  `eval` 取回 `document.title`。
+- 自测 152 项全过；README 动作表加 `web` 一行与「应用需要开远程调试」的说明。
+
 ## 0.73.3 — project 用工程根解析器
 
 - 修：`project` 之前用 `workingDir` 取目录，会退回会话目录（在插件目录里就报「那里没有 build-profile.json5」）。

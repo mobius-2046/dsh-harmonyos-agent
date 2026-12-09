@@ -28,6 +28,7 @@ import { waitUntil } from '../lib/wait.js'
 import { assertUi, uiFingerprint } from '../lib/uiassert.js'
 import { absoluteMaterials, foreignProfileOwner, inspectCertificate, parseSigningConfigs, pickSignInput, signingReport } from '../lib/signing.js'
 import { acquireBuildLock, lockPath, releaseBuildLock } from '../lib/lock.js'
+import { chooseSocket, describeTargets, domExpression, formatDomTree, parseDevtoolsSockets, unsafeExpression } from '../lib/webview.js'
 import { attributeFailure } from '../lib/attribute.js'
 import { formatAssertMatrixRow, formatMatrixRow, parseAssertMatrix, parseDeviceMatrix } from '../lib/devicematrix.js'
 import { formatLogSummary, parseLogLine, summarizeLogs } from '../lib/logsummary.js'
@@ -93,7 +94,7 @@ check('parameters is an object-root JSON Schema with action required', () => {
 })
 
 check('action enum covers every documented action', () => {
-  assert.deepEqual([...tool.parameters.properties.action.enum].sort(), ['app', 'build', 'compile', 'crash', 'db', 'deploy', 'deps', 'devices', 'docs', 'doctor', 'file', 'logs', 'project', 'run', 'screenshot', 'sign', 'trace', 'ui'])
+  assert.deepEqual([...tool.parameters.properties.action.enum].sort(), ['app', 'build', 'compile', 'crash', 'db', 'deploy', 'deps', 'devices', 'docs', 'doctor', 'file', 'logs', 'project', 'run', 'screenshot', 'sign', 'trace', 'ui', 'web'])
 })
 
 check('op covers the four app lifecycle operations and the five ui operations', () => {
@@ -2057,6 +2058,52 @@ check('execute 统一补 action 字段（project 漏填的回归）', async () =
   const value = await tool.execute({ action: 'devices' }, exec)
   assert.equal(value.action, 'devices')
   assert.equal(typeof value.summary, 'string')
+})
+
+// ArkWeb：套接字解析、目标挑选、只读表达式守卫、DOM 摘要上限。
+check('web：从 /proc/net/unix 里解析 devtools 套接字并去重', () => {
+  const text = [
+    'ffffff917de29980: 00000002 00000000 00010000 0001 01 6053957 @webview_devtools_remote_6290',
+    'ffffff917de29980: 00000002 00000000 00010000 0001 01 6053957 @webview_devtools_remote_6290',
+    'ffffff917de29980: 00000002 00000000 00010000 0001 01 6053957 @webview_devtools_remote_4242',
+    'other socket',
+  ].join('\n')
+  const sockets = parseDevtoolsSockets(text)
+  assert.deepEqual(sockets.map((item) => item.pid), [4242, 6290])
+  assert.equal(sockets[0].socket, 'webview_devtools_remote_4242')
+  assert.equal(chooseSocket(sockets, 6290).pid, 6290)
+  assert.equal(chooseSocket(sockets, 99), null)
+  assert.equal(parseDevtoolsSockets('').length, 0)
+})
+
+check('web：页面目标只保留带 ws 的，DOM 摘要按上限截断', () => {
+  const pages = describeTargets([
+    { title: 'a', url: 'u', type: 'page', webSocketDebuggerUrl: 'ws://x' },
+    { title: 'b', url: 'u', type: 'page' },
+    null,
+  ])
+  assert.equal(pages.length, 1)
+  assert.equal(pages[0].ws, 'ws://x')
+  const nodes = Array.from({ length: 5 }, (_, index) => ({ d: index % 2, tag: 'div', text: `t${index}`, x: 1, y: 2, w: 3, h: 4 }))
+  const tree = formatDomTree({ title: 't', url: 'u', nodes }, { maxLines: 3 })
+  assert.equal(tree.lines.length, 3)
+  assert.equal(tree.hidden, 2)
+  assert.ok(tree.lines[0].includes('@1,2 3x4'))
+})
+
+check('web：eval 只放行只读表达式', () => {
+  assert.equal(unsafeExpression('document.title'), null)
+  assert.equal(unsafeExpression('document.querySelectorAll("div").length'), null)
+  assert.ok(unsafeExpression('fetch("/x")'))
+  assert.ok(unsafeExpression('localStorage.setItem("a","b")'))
+  assert.ok(unsafeExpression('document.cookie = "a=1"'))
+  assert.ok(unsafeExpression('   '))
+})
+
+check('web：DOM 表达式带节点上限，按文字找元素用 JSON 转义', () => {
+  const source = domExpression(120)
+  assert.ok(source.includes('out.length >= 120'))
+  assert.ok(source.includes('webview') === false)
 })
 
 const failed = results.filter((result) => !result.ok)

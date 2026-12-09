@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>webview demo</title>
+    <style>
+      body { font-family: sans-serif; margin: 0; padding: 24px; }
+      #state { margin-top: 16px; color: #666; }
+      button { padding: 12px 20px; font-size: 16px; }
+    </style>
+  </head>
+  <body>
+    <h1>ArkWeb 调试验证页</h1>
+    <p>这个页面只做一件事：证明 host 能读到 DOM、能按文字点中按钮。</p>
+    <button id="save">保存</button>
+    <div id="state">state=idle</div>
+    <script>
+      var count = 0;
+      document.getElementById('save').addEventListener('click', function () {
+        count += 1;
+        document.getElementById('state').textContent = 'state=saved count=' + count;
+      });
+    </script>
+  </body>
+</html>

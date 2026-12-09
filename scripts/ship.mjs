@@ -9,7 +9,7 @@
 //
 // Needs GH_TOKEN, or a working git-credential-manager entry for github.com.
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -55,13 +55,18 @@ const api = (path, init = {}) =>
   })
 
 function changedFiles() {
-  const porcelain = execFileSync('git', ['status', '--porcelain'], { cwd: root }).toString()
+  const porcelain = execFileSync('git', ['status', '--porcelain', '-uall'], { cwd: root }).toString()
   const files = []
   for (const line of porcelain.split('\n')) {
     if (!line.trim()) continue
     const path = line.slice(3).trim().replace(/^"|"$/g, '')
     if (line.startsWith(' D') || line.startsWith('D ')) continue
     if (path.includes('node_modules') || path.endsWith('.log')) continue
+    // Build outputs and machine-local files never belong in the repo; a
+    // directory entry (old git versions, `-uall` misses) would break readFileSync.
+    if (/(^|\/)(build|\.hvigor|\.preview)\//.test(path)) continue
+    if (path.endsWith('local.properties') || path.endsWith('.hap') || path.endsWith('.hsp')) continue
+    if (statSync(join(root, path)).isDirectory()) continue
     files.push(path)
   }
   return files
