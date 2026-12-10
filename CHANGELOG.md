@@ -1,3 +1,15 @@
+## 0.75.0 — 发布到 npm，改包名 `dsh-harmonyos-agent`
+
+插件市场（dsh 的「发现」页）读的是 npm 上 `dsh-plugin-catalog` 的 format-1 索引，索引只列**有 npm 包**的条目，
+没有 npm 包的插件在网站上能搜到、在市场的索引里会被跳过。想让市场搜到，只能真的发一个 npm 包（用户 2026-12-10 定的做法）。
+
+- 包名 `@local/dsh-harmony` → `dsh-harmonyos-agent`（与仓库同名，npm 上未被占用），去掉 `"private": true`。
+- `engines.dsh` 补上预发布分支（`>=0.2.2-rc.1`、`>=0.3.0-rc.1`），否则 0.2.2-rc.x 这类版本会被 semver 判为不满足。
+- 同步改 `cordis.patch.yml` 的 `name:`、`index.js` 的 `SOURCE` 与三个 `definitionId`（旧名会找不到包）。
+- 本机安装方式不变：`dsh plugin add file:<本目录>`；发布后可 `dsh plugin add dsh-harmonyos-agent`。
+- 顺带修 profile 的 pnpm store 冲突：`~/.dsh/profiles/desktop/pnpm-workspace.yaml` 显式 `storeDir` 指向原有 store，
+  否则 `remove_bundle`/`install_bundle` 会报 `ERR_PNPM_UNEXPECTED_STORE`（node_modules 由另一个 store 链接）。
+
 ## 0.74.0 — ArkWeb 调试通道（`web` 动作）
 
 自造工程 `samples/webview-demo` 把整条路走通之后才写进插件：

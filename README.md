@@ -37,8 +37,9 @@
 前置：Windows、dsh `>=0.2.1-rc.5`、DevEco Studio 6.x（提供 `hvigorw` 和 `hdc`）、设备已连上 `hdc list targets`。
 
 ```powershell
-# 1. 安装（插件页选目录，或命令行）
-dsh plugin --profile desktop add file:<本目录>
+# 1. 安装（npm 上已发布同名包；尚未发布时用本地目录）
+dsh plugin --profile desktop add dsh-harmonyos-agent
+#  还在本地开发：dsh plugin --profile desktop add file:<本目录>
 
 # 2. 重启一次 Harness（浏览器半边与日志面板要重新加载）
 

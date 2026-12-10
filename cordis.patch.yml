@@ -20,4 +20,4 @@
 
 - insert:
     - id: harmony-skills
-      name: '@local/dsh-harmony'
+      name: 'dsh-harmonyos-agent'

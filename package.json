@@ -1,7 +1,6 @@
 {
-  "name": "@local/dsh-harmony",
-  "version": "0.74.0",
-  "private": true,
+  "name": "dsh-harmonyos-agent",
+  "version": "0.75.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -39,7 +38,7 @@
     "ship": "node scripts/ship.mjs"
   },
   "engines": {
-    "dsh": ">=0.2.1-rc.5 <0.3.0-0"
+    "dsh": ">=0.2.1-rc.5 <0.3.0-0 || >=0.2.2-rc.1 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
   },
   "dsh": {
     "bundle": {

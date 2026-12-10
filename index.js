@@ -57,7 +57,7 @@ export const SKILLS = [
   },
 ]
 
-const SOURCE = '@local/dsh-harmony'
+const SOURCE = 'dsh-harmonyos-agent'
 
 /** Drop a leading YAML frontmatter block; the body is what the model reads. */
 function stripFrontmatter(raw) {
@@ -91,7 +91,7 @@ export function apply(ctx) {
   // "exit plan mode" was previously a tool the model had to choose.
   ctx.inject(['commands', 'planMode', 'goals'], (modeCtx) => {
     modeCtx.effect(() => modeCtx.commands.register({
-      definitionId: '@local/dsh-harmony/build',
+      definitionId: 'dsh-harmonyos-agent/build',
       name: 'build',
       description: '退出 plan 模式，开始改动与构建（Leave plan mode）',
       input: { hint: '' },
@@ -124,7 +124,7 @@ export function apply(ctx) {
     const VERIFY_STEP = /(?:验证方式|验证方法|验证命令|怎么验证)\s*[:：]/u
 
     modeCtx.effect(() => modeCtx.commands.register({
-      definitionId: '@local/dsh-harmony/goal',
+      definitionId: 'dsh-harmonyos-agent/goal',
       name: 'goal',
       description: '用带完成判据与验证方式的目标开始跨轮推进（Start a goal with a stop condition）',
       input: { hint: '<目标>；完成判据：<可观察结果>；验证方式：<命令>' },
@@ -184,7 +184,7 @@ export function apply(ctx) {
     }))
 
     modeCtx.effect(() => modeCtx.commands.register({
-      definitionId: '@local/dsh-harmony/mode',
+      definitionId: 'dsh-harmonyos-agent/mode',
       name: 'mode',
       description: '查看当前的 plan / goal / build 状态',
       input: { hint: '' },
