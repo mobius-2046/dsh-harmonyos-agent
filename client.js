@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/dsh-harmony',
+  id: 'dsh-harmonyos-agent',
   factory(require) {
     const React = require('react')
     const h = React.createElement

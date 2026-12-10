@@ -10,6 +10,12 @@
 - 顺带修 profile 的 pnpm store 冲突：`~/.dsh/profiles/desktop/pnpm-workspace.yaml` 显式 `storeDir` 指向原有 store，
   否则 `remove_bundle`/`install_bundle` 会报 `ERR_PNPM_UNEXPECTED_STORE`（node_modules 由另一个 store 链接）。
 
+## 0.75.1 — 2026-12-10
+
+- 修正：包改名后 `client.js` 里客户端模块 `id` 仍是 `@local/dsh-harmony`，与 `package.json` 的
+  `name: dsh-harmonyos-agent` 不一致，导致 Host 半正常加载、但 hilog 面板 / 代码面板 / 设备徽标
+  在界面里全部消失（看起来像插件没装）。改为 `id: 'dsh-harmonyos-agent'`。
+
 ## 0.74.0 — ArkWeb 调试通道（`web` 动作）
 
 自造工程 `samples/webview-demo` 把整条路走通之后才写进插件：
