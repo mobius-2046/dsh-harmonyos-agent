@@ -44,5 +44,12 @@ jobs:
       - name: Run the test suite before publishing
         run: node scripts/selftest.mjs
       - name: Publish
-        # No NODE_AUTH_TOKEN here on purpose: auth comes from the OIDC exchange.
+        # Two accepted ways in, checked in this order by npm itself:
+        #   1. OIDC / trusted publishing — nothing to configure when the package
+        #      page names this repository and this workflow file.
+        #   2. NPM_TOKEN — a granular token with "bypass 2FA" enabled, stored as
+        #      a repository secret. That is the fallback for accounts whose 2FA
+        #      is a security key only, where the CLI cannot answer an OTP prompt.
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --provenance --access public
