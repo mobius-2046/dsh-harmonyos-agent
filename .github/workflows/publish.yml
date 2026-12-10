@@ -1,0 +1,48 @@
+name: publish
+
+# Publishes the package to npm with a short-lived OIDC token instead of a
+# long-lived npm token: npm's "Trusted publishing" setting on the package page
+# names this repository and this file, and npm accepts a publish that proves it
+# came from here. Nothing secret is stored in the repository or in the runner.
+#
+# Requirements (all enforced by npm, not by us):
+#   - the package already exists on npm (it does: dsh-harmonyos-agent)
+#   - the workflow file lives on the default branch
+#   - the job runs on a GitHub-hosted runner with `id-token: write`
+#   - npm >= 11.5.1 (Node 22 ships 10.x, so the job upgrades npm itself)
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Upgrade npm to a version that supports trusted publishing
+        run: npm install --global npm@^11.5.1
+      - name: Check the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          node -e "
+            const pkg = require('./package.json');
+            const tag = process.env.GITHUB_REF_NAME.replace(/^v/, '');
+            if (pkg.version !== tag) {
+              console.error('tag ' + tag + ' does not match package.json ' + pkg.version);
+              process.exit(1);
+            }
+          "
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Run the test suite before publishing
+        run: node scripts/selftest.mjs
+      - name: Publish
+        # No NODE_AUTH_TOKEN here on purpose: auth comes from the OIDC exchange.
+        run: npm publish --provenance --access public
