@@ -26,6 +26,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          # Without this, setup-node never writes an .npmrc, so NODE_AUTH_TOKEN
+          # alone is not enough: npm only reads the token from a registry entry
+          # in .npmrc ("//registry.npmjs.org/:_authToken=...") and otherwise
+          # fails with ENEEDAUTH even though the secret is present.
+          registry-url: 'https://registry.npmjs.org'
       - name: Upgrade npm to a version that supports trusted publishing
         run: npm install --global npm@^11.5.1
       - name: Check the tag matches package.json
