@@ -55,7 +55,7 @@
 
 交付顺序：A1 → B1 →（真机试过后）A2 → 面板页签。
 
-**A1 已交付（0.78.0）**：`harmony reload` = `run` 的同一条链路 + hvigor `--hot-compile`。示例工程实测 `assembleHap` 21.4s → `--hot-compile` 10.6s；`--watch` 在本机 hvigor 上不会常驻（构建完即退出），所以没有做常驻守护进程，热重载靠“每次调用只编增量”。真机端到端（install -r + aa start）待设备在线后补测。
+**A1 已交付（0.78.0）**：`harmony reload` = `run` 的同一条链路 + hvigor `--hot-compile`。示例工程实测 `assembleHap` 21.4s → `--hot-compile` 10.6s；`--watch` 在本机 hvigor 上不会常驻（构建完即退出），所以没有做常驻守护进程，热重载靠“每次调用只编增量”。真机端到端已在 B（`009181a30445c91d`）打通：`reload` 大型工程 `D:\workspace_6\xcommander_7885` 编译 117s（该工程全量构建约 190s）、安装 1 次成功、`aa start` 成功、抓 6s 日志无崩溃，总计 177s。小工程（示例）`--hot-compile` 21.4s → 10.6s。结论：这条链路解决的是“不必等全量装配”，但大工程的增量编译本身仍要两分钟——想再快只能上 A2（HQF 补丁包）。
 
 ### 1. 并发构建防护（0.24.0 已交付本工具自身的锁）
 DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.log`，报 `EBUSY`，随后是一串误导性的 `getName` 报错，错误冒到签名阶段才显现。自己发两个构建（`build` 与 `run` 并行）也会互相踩。
