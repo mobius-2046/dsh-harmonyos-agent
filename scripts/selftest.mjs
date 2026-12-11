@@ -1865,6 +1865,16 @@ check('preferences reject bad values instead of poisoning later calls', () => {
   assert.equal(errors.length, 1)
   assert.equal(normalizePatch({ nope: 1 }).errors.length, 1)
   assert.equal(normalizePatch({ logsSeconds: 7 }).patch.logsSeconds, 7)
+  // Booleans arrive from a checkbox (real boolean) and from a hand-edited file
+  // (string), and both spellings must land on the same value.
+  assert.equal(coercePreference('logsAppOnly', false).value, false)
+  assert.equal(coercePreference('logsAppOnly', 'off').value, false)
+  assert.equal(coercePreference('logsAppOnly', 'TRUE').value, true)
+  assert.ok(coercePreference('logsAppOnly', 'maybe').error)
+  assert.equal(normalizePreferences({}).values.logsAppOnly, true, 'app-only logging is the default')
+  assert.equal(normalizePreferences({}).values.panelLines, 800, 'the panel keeps 800 rows unless asked otherwise')
+  assert.equal(normalizePatch({ panelLines: 50 }).errors.length, 1, '50 rows is refused at the low end')
+  assert.equal(normalizePatch({ panelLines: 2000 }).patch.panelLines, 2000)
 })
 await checkAsync('settings view and route never expose a secret', async () => {
   const tmp = mkdtempSync(join(tmpdir(), 'harmony-settings-'))

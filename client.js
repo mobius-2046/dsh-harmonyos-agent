@@ -22,8 +22,18 @@ window.__ModuleLoader__.load({
     const LEVEL_LABELS = { D: 'Debug', I: 'Info', W: 'Warn', E: 'Error', F: 'Fatal' }
     /** Retained rows; older lines are dropped so a long session stays bounded. */
     const MAX_LINES = 4000
-    /** Rows actually mounted; the retained buffer stays larger than the DOM. */
-    const MAX_RENDER = 800
+    /** Rows actually mounted; the retained buffer stays larger than the DOM.
+     *  The default is overridden by the `panelLines` preference, fetched once
+     *  below: a settings read must never block the first paint, so the value
+     *  arrives late and simply re-renders. */
+    let PANEL_LINES = 800
+    fetch(SETTINGS_API, { headers: { accept: 'application/json' } })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => {
+        const lines = payload?.values?.panelLines
+        if (Number.isFinite(lines) && lines >= 100) PANEL_LINES = lines
+      })
+      .catch(() => {})
     /** How often buffered frames reach React state. */
     const FLUSH_MS = 200
     /** Delay before reconnecting a dropped capture. */
@@ -329,6 +339,10 @@ window.__ModuleLoader__.load({
       settingsLogsViewHint: '先看摘要，还是直接看原始日志',
       settingsDevicePoll: '设备徽标刷新（秒）',
       settingsDevicePollHint: '没打开面板时，多久查一次设备有没有插上；插拔不频繁可以调大',
+      settingsLogsAppOnly: '日志只看该应用',
+      settingsLogsAppOnlyHint: '给了 bundleName 时解析它的 pid，只留这个进程的行；关掉退回按包名子串匹配',
+      settingsPanelLines: '面板行数上限',
+      settingsPanelLinesHint: '面板最多挂多少行；行数越大越占内存，调试长日志时可临时调大',
       settingsHdcSource: '用哪个 hdc',
       settingsHdcSourceHint: '保持默认就好。换别的会用另一份 hdc，DevEco 的连接会断一下。',
       settingsOption_hdcSource_auto: '自动（不打断 DevEco）',
@@ -490,6 +504,10 @@ window.__ModuleLoader__.load({
       settingsLogsViewHint: 'Summary first, or the raw lines',
       settingsDevicePoll: 'Device badge refresh (s)',
       settingsDevicePollHint: 'How often to look for attached devices while the popover is closed',
+      settingsLogsAppOnly: "Logs: only this app's process",
+      settingsLogsAppOnlyHint: "When a bundleName is given, resolve its pid and keep only that process's lines; off falls back to substring matching",
+      settingsPanelLines: 'Panel row limit',
+      settingsPanelLinesHint: 'How many rows the panel keeps mounted; larger uses more memory, raise it when chasing long logs',
       settingsHdcSource: 'Which hdc',
       settingsHdcSourceHint: 'Leave it alone unless you need a specific hdc. Other choices drop DevEco\'s connection once.',
       settingsOption_hdcSource_auto: 'Auto (keep DevEco connected)',
@@ -724,6 +742,8 @@ window.__ModuleLoader__.load({
       '.hs-input{box-sizing:border-box;min-width:220px;padding:6px 8px;font:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);border-radius:6px}',
       '.hs-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}',
       '.hs-input-narrow{min-width:0;width:210px}',
+      '.hs-check{display:inline-flex;align-items:center;justify-content:flex-end;width:210px}',
+      '.hs-check input{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--dsw-alias-brand-primary)}',
       '.hs-actions{display:flex;align-items:center;gap:10px}',
       '.hs-save-icon{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:7px;cursor:pointer;color:var(--dsw-specific-sidebar-fill,#fff);background:var(--dsw-alias-brand-primary);border:1px solid transparent}',
       '.hs-save-icon:hover:not([disabled]){filter:brightness(1.08)}',
@@ -1403,7 +1423,7 @@ window.__ModuleLoader__.load({
           }
           return true
         })
-        return kept.length > MAX_RENDER ? kept.slice(kept.length - MAX_RENDER) : kept
+        return kept.length > PANEL_LINES ? kept.slice(kept.length - PANEL_LINES) : kept
       }, [lines, levels, processPid, filters])
 
       const searchRegex = React.useMemo(() => {
@@ -2261,6 +2281,18 @@ window.__ModuleLoader__.load({
           onChange: (event) => set(key, event.target.value),
         }, options.map((option) => h('option', { key: option, value: option }, t(`settingsOption_${key}_${option}`)))))
 
+      /** Boolean preference: a checkbox, because a two-item dropdown reads worse. */
+      const checkRow = (key, labelKey, hintKey) => h('div', { className: 'hs-row' },
+        h('div', { className: 'hs-label' },
+          h('div', { className: 'hs-name' }, t(labelKey)),
+          h('div', { className: 'hs-hint' }, t(hintKey))),
+        h('label', { className: 'hs-check' },
+          h('input', {
+            type: 'checkbox',
+            checked: values[key] !== false,
+            onChange: (event) => set(key, event.target.checked),
+          })))
+
       const group = (titleKey, rows) => h('div', { className: 'hs-group' },
         h('div', { className: 'hs-group-title' }, t(titleKey)),
         rows)
@@ -2310,6 +2342,8 @@ window.__ModuleLoader__.load({
           numberRow('logsSeconds', 'settingsLogsSeconds', 'settingsLogsSecondsHint'),
           selectRow('logsView', 'settingsLogsView', 'settingsLogsViewHint', ['summary', 'raw']),
           numberRow('devicePollSeconds', 'settingsDevicePoll', 'settingsDevicePollHint'),
+          checkRow('logsAppOnly', 'settingsLogsAppOnly', 'settingsLogsAppOnlyHint'),
+          numberRow('panelLines', 'settingsPanelLines', 'settingsPanelLinesHint'),
         ]),
 
         h('div', { className: 'hs-foot' },

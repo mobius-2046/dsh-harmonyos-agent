@@ -10,6 +10,19 @@
 - 顺带修 profile 的 pnpm store 冲突：`~/.dsh/profiles/desktop/pnpm-workspace.yaml` 显式 `storeDir` 指向原有 store，
   否则 `remove_bundle`/`install_bundle` 会报 `ERR_PNPM_UNEXPECTED_STORE`（node_modules 由另一个 store 链接）。
 
+## 0.76.0 — 2026-12-11
+
+设置页 P1 的两项收口（第三项「面板落点」不做，理由见下）：
+
+- 新增偏好 `logsAppOnly`（布尔，默认开）：给了 `bundleName` 时是否只留该应用 pid 的行。
+  `logs` 与 `run` 的日志段都读它，显式参数仍然覆盖。
+- 新增偏好 `panelLines`（100–2000，默认 800）：hilog 面板挂载的行数上限。
+  客户端在启动时读一次 `/api/harmony/settings`，读不到就维持 800，不会因为设置接口慢而卡住首屏。
+- 设置页日志组多两行（一个勾选框、一个数字框），中英文字典同步。
+- 校验：布尔值接受 `true/false` 与 `on/off/1/0/yes/no`（手改文件写成字符串也认）；`panelLines` 超出范围返回行内错误，不落盘。
+- 不做「面板默认落点（右栏/全屏）」：0.49.0 起面板是右侧栏的一个 tab，落点由 DSH 侧栏决定，
+  插件只能决定内容，不能决定它停在哪；写一个不生效的开关比不写更糟。
+
 ## 0.75.1 — 2026-12-10
 
 - 修正：包改名后 `client.js` 里客户端模块 `id` 仍是 `@local/dsh-harmony`，与 `package.json` 的
