@@ -95,7 +95,7 @@ check('parameters is an object-root JSON Schema with action required', () => {
 })
 
 check('action enum covers every documented action', () => {
-  assert.deepEqual([...tool.parameters.properties.action.enum].sort(), ['app', 'build', 'compile', 'crash', 'db', 'deploy', 'deps', 'devices', 'docs', 'doctor', 'file', 'logs', 'project', 'run', 'screenshot', 'sign', 'trace', 'ui', 'web'])
+  assert.deepEqual([...tool.parameters.properties.action.enum].sort(), ['app', 'build', 'compile', 'crash', 'db', 'deploy', 'deps', 'devices', 'docs', 'doctor', 'file', 'logs', 'project', 'reload', 'run', 'screenshot', 'sign', 'trace', 'ui', 'web'])
 })
 
 check('op covers the four app lifecycle operations and the five ui operations', () => {
@@ -247,7 +247,7 @@ check('formatAssertMatrixRow states the expected text per device', () => {
 })
 
 check('ui op=assert with a matrix reads each device expectation separately', () => {
-  const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
   assert.match(source, /parseAssertMatrix\(args\.matrix, all\.ids\)/)
   // The matrix branch must not fall back to the shared args.text.
   const branch = source.slice(source.indexOf('if (args.matrix) {', source.indexOf("if (op === 'assert')")))
@@ -2165,6 +2165,13 @@ check('发布脚本拒绝 Windows 保留名路径', () => {
   assert.match(ship, /RESERVED =/, '保留名清单存在')
   assert.match(ship, /isReservedName\(path\)\) continue/, 'changedFiles 会跳过保留名')
   assert.match(ship, /filter\(\(file\) => !isReservedName\(file\)\)/, '显式文件列表也过滤')
+})
+
+check('reload 走 --hot-compile 而不是全量装配', () => {
+  const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+  assert.match(source, /args\.fastCompile \? \['--hot-compile'\] : \[\]/, 'build 会按 fastCompile 追加 --hot-compile')
+  assert.match(source, /case 'reload':\n\s+case 'run':/, 'reload 与 run 共用同一条安装/启动链路')
+  assert.match(source, /action: actionName,/, '返回的 action 不再硬写 run')
 })
 
 const failed = results.filter((result) => !result.ok)

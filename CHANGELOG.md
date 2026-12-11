@@ -1,3 +1,9 @@
+## 0.78.0 — 2026-12-11
+
+- 新动作 `reload`：与 `run` 共用“编译 → 装包 → 拉起 → 抓日志”的链路，只是把 hvigor 换成 `--hot-compile`（增量编译，跳过大部分装配）。示例工程对比：`assembleHap` 21.4s → `--hot-compile` 10.6s；没有设备时不再白等构建结果，直接报「编译成功，但没有已连接的设备，安装未执行」。
+- `lib/tools.js` 的 `run` 分支改为 `case 'reload': case 'run':` 共用，返回的 `action` 不再硬写 `run`（自测断言）。
+- 自测加三条：`build()` 会按 `fastCompile` 追加 `--hot-compile`、`reload` 与 `run` 共用链路、`action` 字段随调用变化。
+
 ## 0.77.1 — 2026-12-11
 
 - 修 CI：`scripts/ship.mjs` 拒绝上传 Windows 保留名路径（`CON`/`PRN`/`AUX`/`NUL`/`COM1-9`/`LPT1-9`）。这类路径本地能进索引，但 `windows-latest` 上 `git checkout` 会报 `error: invalid path 'CON'` 并让 selftest 两个 Windows job 直接挂掉；0.77.0 的发布又把 `CON` 带回了 main。

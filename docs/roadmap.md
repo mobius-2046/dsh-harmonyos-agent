@@ -32,6 +32,31 @@
 
 ## 进行中 / 下一步
 
+### A. 热重载（用户 2026-12-11 提出，进行中）
+**问题**：改一个 `.ets` 要走 `run` 全流程（build → install → start → logs），80–100 秒，绝大部分时间花在 hvigor 全量装配和重装 HAP 上。
+
+**DevEco 的入口已查明**（本机 DevEco 26）：`tools/hvigor/hvigor/src/cli/main/cli.js` 有 `--hot-compile` 与 `--hot-reload-build`；插件里有 `hvigor-ohos-plugin/src/tasks/hot-reload-ark-compile.js`、`package-hqf.js`（HQF 补丁包）；`bin/hvigorw.js` 有 `watch`。
+
+**两步走**：
+1. `harmony reload`（稳）：常驻 `hvigorw assembleHap --mode module --watch`，改文件后只重编增量，接 `hdc install -r` + `aa start`；每轮打印编译 / 安装 / 启动耗时。验收：改一行 Text，连续 10 轮里 ≥8 轮 30 秒内看到界面变化；失败要分清是编译失败还是装机失败。
+2. `reload --mode hot`（HQF）：`--hot-compile` / `--hot-reload-build` 产出 `.hqf` 后推给设备就地替换页面。先手动实验确认对普通 debug HAP 是否生效；不通就退回步骤 1 并写明限制（是否要求 DevEco 在跑、是否只支持调试态）。
+
+**改动面**：`lib/tools.js` 新增 `reload` 分支（复用 `build()` 的产物发现与 `installOnDevice`），`lib/locate.js` 复用 `resolveHvigorw`；新文件 `lib/watch.js` 管常驻进程与输出增量解析。约 300–400 行。
+
+### B. UI 组件树（用户 2026-12-11 提出，进行中）
+**问题**：`ui op=dump` 现在是 uitest 的扁平节点表（type / text / bounds / clickable），看不出层级，面板里也不能点选定位。
+
+**计划**：
+1. `ui op=tree`：把 dump 结果按 bounds 包含关系还原成缩进树（`Column > Row > Text`），节点带 index / type / text / bounds / clickable / enabled，返回 `data.tree` 文本 + `data.nodes` 结构化数组。验收：节点数与 dump 一致、层级正确、能指出最内层可点节点。
+2. 面板加「组件树」页签（与 hilog 并列）：可折叠、点节点在设备上定位（`ui op=tap` 坐标或 CDP 高亮）。验收：点树上的节点能在设备上定位到它。
+3. 不做的：源码行号映射——那需要 VM 级调试通道，CLI 拿不到，不硬造。
+
+**改动面**：`lib/uitree.js`（新，纯函数建树 + 渲染，可自测）、`lib/tools.js` 的 `ui` 分支加 `op=tree`、`client.js` 新页签。约 350 行。
+
+交付顺序：A1 → B1 →（真机试过后）A2 → 面板页签。
+
+**A1 已交付（0.78.0）**：`harmony reload` = `run` 的同一条链路 + hvigor `--hot-compile`。示例工程实测 `assembleHap` 21.4s → `--hot-compile` 10.6s；`--watch` 在本机 hvigor 上不会常驻（构建完即退出），所以没有做常驻守护进程，热重载靠“每次调用只编增量”。真机端到端（install -r + aa start）待设备在线后补测。
+
 ### 1. 并发构建防护（0.24.0 已交付本工具自身的锁）
 DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.log`，报 `EBUSY`，随后是一串误导性的 `getName` 报错，错误冒到签名阶段才显现。自己发两个构建（`build` 与 `run` 并行）也会互相踩。
 已做：`<工程>/.hvigor/dsh-harmony.build.lock` 抢锁，第二个构建立即返回持有者与已持有时长；pid 已退出或超过 30 分钟视为残留并接管；`finally` 释放。
