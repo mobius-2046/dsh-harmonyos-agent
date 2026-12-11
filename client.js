@@ -316,6 +316,10 @@ window.__ModuleLoader__.load({
       settingsTitle: 'HarmonyOS 设置',
       settingsIntro: '这些只是默认值，调用里写明的参数优先。',
       settingsSave: '保存',
+      settingsSuggest: '智能默认',
+      settingsSuggestHint: '按当前环境猜出工程目录、SDK 目录和 hvigor 缓存策略，只填你还没设置过的项',
+      settingsSuggested: '已按环境填好',
+      settingsSuggestNone: '没有可推断的项（都已设置过）',
       settingsSaving: '保存中…',
       settingsSaved: '已保存，下一次调用开始生效',
       settingsSaveFailed: '保存失败',
@@ -481,6 +485,10 @@ window.__ModuleLoader__.load({
       settingsTitle: 'HarmonyOS settings',
       settingsIntro: 'Defaults only — anything passed explicitly still wins.',
       settingsSave: 'Save',
+      settingsSuggest: 'Smart defaults',
+      settingsSuggestHint: 'Guess the project, SDK directory and hvigor cache strategy from this machine, filling only the rows you never set',
+      settingsSuggested: 'Filled from this machine',
+      settingsSuggestNone: 'Nothing to infer — every row is already set',
       settingsSaving: 'Saving…',
       settingsSaved: 'Saved — applies to the next call',
       settingsSaveFailed: 'Could not save',
@@ -745,6 +753,9 @@ window.__ModuleLoader__.load({
       '.hs-check{display:inline-flex;align-items:center;justify-content:flex-end;width:210px}',
       '.hs-check input{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--dsw-alias-brand-primary)}',
       '.hs-actions{display:flex;align-items:center;gap:10px}',
+      '.hs-text-button{height:26px;padding:0 10px;border-radius:6px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;cursor:pointer}',
+      '.hs-text-button:hover:not(:disabled){color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-brand-primary)}',
+      '.hs-text-button:disabled{opacity:.5;cursor:default}',
       '.hs-save-icon{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:7px;cursor:pointer;color:var(--dsw-specific-sidebar-fill,#fff);background:var(--dsw-alias-brand-primary);border:1px solid transparent}',
       '.hs-save-icon:hover:not([disabled]){filter:brightness(1.08)}',
       '.hs-save-icon[disabled]{opacity:.35;cursor:default}',
@@ -2245,6 +2256,34 @@ window.__ModuleLoader__.load({
           .finally(() => setSaving(false))
       }
 
+      /**
+       * Ask the host to fill whichever environment-shaped rows the file never
+       * answered. The host owns the probing (project / SDK / hvigor), so the page
+       * only shows the result and never guesses on its own.
+       */
+      const suggest = () => {
+        setSaving(true)
+        setStatus(null)
+        fetch(SETTINGS_API, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ defaults: true }),
+        })
+          .then(async (response) => {
+            const body = await response.json().catch(() => ({}))
+            if (!response.ok || body?.ok !== true) throw new Error(body?.error ?? `HTTP ${response.status}`)
+            const applied = Array.isArray(body.applied) ? body.applied : []
+            setState((prev) => ({ ...prev, values: body.values }))
+            setDraft({})
+            setStatus({
+              ok: true,
+              text: applied.length > 0 ? `${t('settingsSuggested')}（${applied.join('、')}）` : t('settingsSuggestNone'),
+            })
+          })
+          .catch((error) => setStatus({ ok: false, text: `${t('settingsSaveFailed')}：${error.message}` }))
+          .finally(() => setSaving(false))
+      }
+
       if (state.loading) return h('div', { className: 'hs-page' }, h('div', { className: 'hs-hint' }, t('settingsLoading')))
       if (state.error) return h('div', { className: 'hs-page' }, h('div', { className: 'hs-error' }, state.error))
 
@@ -2307,6 +2346,13 @@ window.__ModuleLoader__.load({
             h('div', { className: 'hs-hint' }, t('settingsIntro'))),
           h('div', { className: 'hs-actions' },
             status?.ok === true ? h('span', { className: 'hs-saved' }, t('settingsSaved')) : null,
+            h('button', {
+              className: 'hs-text-button',
+              type: 'button',
+              title: t('settingsSuggestHint'),
+              disabled: saving,
+              onClick: suggest,
+            }, t('settingsSuggest')),
             h('button', {
               className: 'hs-save-icon',
               type: 'button',

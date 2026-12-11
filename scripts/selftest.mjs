@@ -27,14 +27,15 @@ import { assertEventually } from '../lib/uiassert.js'
 import { waitUntil } from '../lib/wait.js'
 import { assertUi, uiFingerprint } from '../lib/uiassert.js'
 import { absoluteMaterials, foreignProfileOwner, inspectCertificate, parseSigningConfigs, pickSignInput, signingReport } from '../lib/signing.js'
-import { acquireBuildLock, lockPath, releaseBuildLock } from '../lib/lock.js'
+import { acquireBuildLock, activeHvigorProcesses, lockPath, releaseBuildLock } from '../lib/lock.js'
 import { chooseSocket, describeTargets, domExpression, formatDomTree, parseDevtoolsSockets, unsafeExpression } from '../lib/webview.js'
 import { attributeFailure } from '../lib/attribute.js'
 import { formatAssertMatrixRow, formatMatrixRow, parseAssertMatrix, parseDeviceMatrix } from '../lib/devicematrix.js'
 import { formatLogSummary, parseLogLine, summarizeLogs } from '../lib/logsummary.js'
 import { coercePreference, normalizePatch, normalizePreferences } from '../lib/preferences.js'
 import { readSettings } from '../lib/settings.js'
-import { createSettingsRoutes, saveSettings, settingsView } from '../lib/settingsroutes.js'
+import { smartDefaults } from '../lib/locate.js'
+import { applySmartDefaults, createSettingsRoutes, saveSettings, settingsView } from '../lib/settingsroutes.js'
 import { formatBytes, formatEntry, parseDuKb, parseLsListing } from '../lib/remotefs.js'
 import { checkReadOnlySql, describeDatabase, formatRows } from '../lib/db.js'
 import { formatTraceSummary, parseTraceLine, summarizeTrace } from '../lib/trace.js'
@@ -2114,6 +2115,49 @@ check('web：DOM 表达式带节点上限，按文字找元素用 JSON 转义', 
   const source = domExpression(120)
   assert.ok(source.includes('out.length >= 120'))
   assert.ok(source.includes('webview') === false)
+})
+
+check('智能默认只填用户没回答过的项', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'harmony-defaults-'))
+  const config = join(dir, 'dsh-harmony.json')
+  const saved = process.env.DSH_HARMONY_CONFIG
+  process.env.DSH_HARMONY_CONFIG = config
+  try {
+    writeFileSync(config, JSON.stringify({ logsSeconds: 9, projectDir: '' }), 'utf8')
+    const first = applySmartDefaults()
+    assert.equal(first.ok, true)
+    assert.ok(first.applied.includes('hvigorCache'), '没设置过的项被填上')
+    assert.ok(!first.applied.includes('logsSeconds'), '用户选过的数值不动')
+    assert.equal(readSettings().logsSeconds, 9)
+    assert.equal(readSettings().hvigorCache, first.values.hvigorCache, '写进文件的正是返回给页面的值')
+    const second = applySmartDefaults()
+    assert.deepEqual(second.applied, [], '第二次没有可填的项')
+  } finally {
+    if (saved === undefined) delete process.env.DSH_HARMONY_CONFIG
+    else process.env.DSH_HARMONY_CONFIG = saved
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+check('smartDefaults 只猜机器答得出的项', () => {
+  const guess = smartDefaults({ cwd: tmpdir() })
+  assert.ok(guess.hvigorCache === 'shared' || guess.hvigorCache === 'isolated', '缓存策略来自可写性探测')
+  assert.equal(guess.buildTimeoutMin, undefined, '数字类保留内置默认，不猜')
+})
+
+check('the settings page offers smart defaults', () => {
+  const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(client, /settingsSuggest\b/, '按钮文案存在')
+  assert.match(client, /\{ defaults: true \}/, '按钮调的是 defaults 分支')
+})
+
+check('外部 hvigor 检测返回可用的进程列表', () => {
+  const rows = activeHvigorProcesses()
+  assert.ok(Array.isArray(rows), '返回数组')
+  for (const row of rows) {
+    assert.ok(Number.isInteger(row.pid) && row.pid > 0, '每条都有 pid')
+    assert.equal(typeof row.name, 'string')
+  }
 })
 
 const failed = results.filter((result) => !result.ok)

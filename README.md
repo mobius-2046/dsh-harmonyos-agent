@@ -93,6 +93,7 @@ dsh plugin --profile desktop add dsh-harmonyos-agent
 | `doctor` 失败行 | 追加「找过：…」，列出每个候选路径与是否存在（`explainResolution`） |
 | 失败摘要 | `run` 失败时先给「失败要点」（阶段/产物/设备/首个错误/下一步），完整输出落在 `%TEMP%\dsh-harmony-failures\*.md` |
 | 设置页 · 日志组 | 默认抓取窗口、默认视图、**设备徽标刷新频率**（5–300 秒）、**只看该应用的进程**、**面板行数上限**（100–2000） |
+| 设置页 · 智能默认 | 点「智能默认」按当前机器填出**工程目录 / SDK 目录 / hvigor 缓存策略**，只填你还没设置过的项 |
 | `doctor` 自身三行 | `偏好文件` / `文档索引`（几篇→几行、建库时间）/ `插件版本`（含 `engines.dsh` 要求） |
 | `sign` | 核对签名材料与证书有效期；`op=verify` 验已有签名；`op=rebuild` 让 hvigor 重签一次 |
 | `ui` | `dump` 读控件树；`find` 只查不点；`wait` 等文字出现/消失；`assert` 断言界面（文字、个数、指纹），`device=all` 逐台跑出一张表；`tap`/`input`/`key`/`swipe` 操作 |
@@ -253,7 +254,7 @@ harmony  action=docs  op=config  sdk=D:\SDK\Openharmony-6.0\20\ets\api
 - 工程目录必须可写：hvigor 要写 `<project>/.hvigor` 与 `build/`。
 - 签名归工程：`build-profile.json5` 里没配 signingConfigs 就只会出 unsigned，真机装不上。本插件不存密码——配好之后 `hvigorw` 自己签，`sign` 只核对与验签。
 - `run` 的「日志为空」是正常结果，不等于「没有崩溃」。
-- 同一工程同时只允许本工具发一个构建（第二个会被锁挡回）；DevEco Studio 自己的构建只能靠 `EBUSY` 发现。
+- 同一工程同时只允许本工具发一个构建（第二个会被锁挡回）；DevEco Studio 正在构建时，本工具会**先看有没有别的 hvigor 进程**并直接拒绝，而不是干等十分钟到超时。
 
 ## 有些默认值，一天里要写很多遍
 

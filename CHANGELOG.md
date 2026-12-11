@@ -1,3 +1,9 @@
+## 0.77.0 — 2026-12-11
+
+- **设置页「智能默认」**：按当前机器推出工程目录（最近一个 `build-profile.json5`）、SDK 类型定义目录（DevEco 自带或环境变量）、hvigor 缓存策略（`~/.hvigor` 是否可写），点一下只填用户**没设置过**的项；已选过的值不动，数字类偏好不猜。
+- **外部 hvigor 检测**：`build` 启动前扫 `java.exe`/`hvigorw` 进程，发现别的构建就先拒绝并报出 pid 与开始时间。此前 DevEco 在构建时，本工具会一直等 `.hvigor/outputs/build-logs/build.log` 到十分钟超时，日志看着像在工作、实际什么都没发生。
+- 自测 156/156；`npm run check` 通过。
+
 ## 0.75.0 — 发布到 npm，改包名 `dsh-harmonyos-agent`
 
 插件市场（dsh 的「发现」页）读的是 npm 上 `dsh-plugin-catalog` 的 format-1 索引，索引只列**有 npm 包**的条目，
