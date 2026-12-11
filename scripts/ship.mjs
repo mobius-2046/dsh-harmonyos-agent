@@ -54,6 +54,17 @@ const api = (path, init = {}) =>
     return text ? JSON.parse(text) : null
   })
 
+/**
+ * Windows cannot create a file whose base name is a reserved device name — a
+ * checkout of `CON` fails with `error: invalid path 'CON'` and the CI matrix goes
+ * red on windows-latest only. Such a path can still reach the index from a
+ * mis-redirect, so the shipping list refuses them instead of uploading them.
+ */
+const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+function isReservedName(path) {
+  return path.split('/').some((part) => RESERVED.test(part))
+}
+
 function changedFiles() {
   const porcelain = execFileSync('git', ['status', '--porcelain', '-uall'], { cwd: root }).toString()
   const files = []
@@ -62,6 +73,7 @@ function changedFiles() {
     const path = line.slice(3).trim().replace(/^"|"$/g, '')
     if (line.startsWith(' D') || line.startsWith('D ')) continue
     if (path.includes('node_modules') || path.endsWith('.log')) continue
+    if (isReservedName(path)) continue
     // Build outputs and machine-local files never belong in the repo; a
     // directory entry (old git versions, `-uall` misses) would break readFileSync.
     if (/(^|\/)(build|\.hvigor|\.preview)\//.test(path)) continue
@@ -75,7 +87,7 @@ function changedFiles() {
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const version = pkg.version
 const tag = tagFlag >= 0 ? args[tagFlag + 1] : `v${version}`
-const files = explicit.length ? explicit : changedFiles()
+const files = (explicit.length ? explicit : changedFiles()).filter((file) => !isReservedName(file))
 
 const started = Date.now()
 const ref = await api(`/repos/${repo}/git/ref/heads/main`)

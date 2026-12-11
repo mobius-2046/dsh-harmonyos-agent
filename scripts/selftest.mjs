@@ -2160,6 +2160,13 @@ check('外部 hvigor 检测返回可用的进程列表', () => {
   }
 })
 
+check('发布脚本拒绝 Windows 保留名路径', () => {
+  const ship = readFileSync(new URL('./ship.mjs', import.meta.url), 'utf8')
+  assert.match(ship, /RESERVED =/, '保留名清单存在')
+  assert.match(ship, /isReservedName\(path\)\) continue/, 'changedFiles 会跳过保留名')
+  assert.match(ship, /filter\(\(file\) => !isReservedName\(file\)\)/, '显式文件列表也过滤')
+})
+
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {
   console.log(`${result.ok ? 'ok  ' : 'FAIL'}  ${result.name}${result.ok ? '' : `\n      ${result.error}`}`)

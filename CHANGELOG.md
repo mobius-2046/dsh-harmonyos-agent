@@ -1,3 +1,8 @@
+## 0.77.1 — 2026-12-11
+
+- 修 CI：`scripts/ship.mjs` 拒绝上传 Windows 保留名路径（`CON`/`PRN`/`AUX`/`NUL`/`COM1-9`/`LPT1-9`）。这类路径本地能进索引，但 `windows-latest` 上 `git checkout` 会报 `error: invalid path 'CON'` 并让 selftest 两个 Windows job 直接挂掉；0.77.0 的发布又把 `CON` 带回了 main。
+- 自测加一条断言，保证这份保留名清单不会被无意删掉。
+
 ## 0.77.0 — 2026-12-11
 
 - **设置页「智能默认」**：按当前机器推出工程目录（最近一个 `build-profile.json5`）、SDK 类型定义目录（DevEco 自带或环境变量）、hvigor 缓存策略（`~/.hvigor` 是否可写），点一下只填用户**没设置过**的项；已选过的值不动，数字类偏好不猜。
