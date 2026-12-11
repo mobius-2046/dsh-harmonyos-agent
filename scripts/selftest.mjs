@@ -26,6 +26,7 @@ import { hdcPreferencePlan } from '../lib/locate.js'
 import { assertEventually } from '../lib/uiassert.js'
 import { waitUntil } from '../lib/wait.js'
 import { assertUi, uiFingerprint } from '../lib/uiassert.js'
+import { buildUiTree } from '../lib/uitree.js'
 import { absoluteMaterials, foreignProfileOwner, inspectCertificate, parseSigningConfigs, pickSignInput, signingReport } from '../lib/signing.js'
 import { acquireBuildLock, activeHvigorProcesses, lockPath, releaseBuildLock } from '../lib/lock.js'
 import { chooseSocket, describeTargets, domExpression, formatDomTree, parseDevtoolsSockets, unsafeExpression } from '../lib/webview.js'
@@ -2172,6 +2173,39 @@ check('reload 走 --hot-compile 而不是全量装配', () => {
   assert.match(source, /args\.fastCompile \? \['--hot-compile'\] : \[\]/, 'build 会按 fastCompile 追加 --hot-compile')
   assert.match(source, /case 'reload':\n\s+case 'run':/, 'reload 与 run 共用同一条安装/启动链路')
   assert.match(source, /action: actionName,/, '返回的 action 不再硬写 run')
+})
+
+check('组件树保留层级并压缩标签', () => {
+  const tree = {
+    attributes: { type: 'Column', bounds: '[0,0][1080,2340]' },
+    children: [
+      { attributes: { type: 'Row' }, children: [{ attributes: { type: 'Text', text: '登录', bounds: '[40,100][200,140]' } }] },
+      { attributes: { type: 'Button', text: '提交', clickable: 'true', id: 'submit' } },
+    ],
+  }
+  const built = buildUiTree(tree)
+  assert.equal(built.total, 4)
+  assert.equal(built.maxDepth, 2)
+  assert.deepEqual(built.nodes.map((node) => node.depth), [0, 1, 2, 1])
+  assert.match(built.lines[0], /^Column/)
+  assert.match(built.lines[2], /Text "登录"/)
+  assert.match(built.lines[3], /Button "提交" #submit \*/)
+  assert.match(built.lines[2], /└ Text/, '最后一个子节点用 └ 连接')
+  assert.match(built.lines[1], /├ Row/, '非最后一个用 ├')
+})
+
+check('组件树按上限截断并标注', () => {
+  const wide = { attributes: { type: 'Column' }, children: Array.from({ length: 20 }, (_, i) => ({ attributes: { type: 'Text', text: String(i) } })) }
+  const built = buildUiTree(wide, { maxNodes: 5 })
+  assert.equal(built.nodes.length, 5, '上限是节点总数：根 + 4 个子节点')
+  assert.equal(built.truncated, true)
+  assert.equal(built.total, 21, 'total 仍然是真实节点数')
+})
+
+check('组件树可以带 bounds', () => {
+  const tree = { attributes: { type: 'Text', text: 'a', bounds: '[1,2][3,4]' } }
+  assert.match(buildUiTree(tree, { bounds: true }).lines[0], /\[1,2\]\[3,4\]/)
+  assert.ok(!buildUiTree(tree).lines[0].includes('[1,2]'), '默认不打印坐标')
 })
 
 const failed = results.filter((result) => !result.ok)

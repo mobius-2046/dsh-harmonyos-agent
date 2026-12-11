@@ -48,7 +48,7 @@
 
 **计划**：
 1. `ui op=tree`：把 dump 结果按 bounds 包含关系还原成缩进树（`Column > Row > Text`），节点带 index / type / text / bounds / clickable / enabled，返回 `data.tree` 文本 + `data.nodes` 结构化数组。验收：节点数与 dump 一致、层级正确、能指出最内层可点节点。
-2. 面板加「组件树」页签（与 hilog 并列）：可折叠、点节点在设备上定位（`ui op=tap` 坐标或 CDP 高亮）。验收：点树上的节点能在设备上定位到它。
+2. 面板加「组件树」页签（与 hilog 并列）：可折叠、点节点在设备上定位（`ui op=tap` 坐标或 CDP 高亮）。验收：点树上的节点能在设备上定位到它。**B1 工具侧已交付（0.79.0）**：`ui op=tree` 真机 99 节点/21 层；页签留到下一版。
 3. 不做的：源码行号映射——那需要 VM 级调试通道，CLI 拿不到，不硬造。
 
 **改动面**：`lib/uitree.js`（新，纯函数建树 + 渲染，可自测）、`lib/tools.js` 的 `ui` 分支加 `op=tree`、`client.js` 新页签。约 350 行。

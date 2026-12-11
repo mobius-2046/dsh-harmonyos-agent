@@ -1,3 +1,9 @@
+## 0.79.0 — 2026-12-11
+
+- 新增 `ui op=tree`：把 uitest 的 `dumpLayout` 还原成缩进的组件树（`Column ├ Row └ Text "登录"`），补上 `op=dump` 丢掉的结构信息。默认最多 300 个节点、最深 40 层，`bounds: true` 时在每行末尾附坐标，返回 `data.nodes` 结构化数组与 `total`/`maxDepth`/`truncated`。
+- 真机实测（B，`009181a30445c91d`）：当前应用 99 个节点、最深 21 层，可看出 `ContainerModal → Column → Stack → __Common__` 的层级；`op=dump` 只有扁平列表。
+- 自测加三条：层级与连接符（├/└）、截断时 `total` 仍为真实值、`bounds` 默认不输出。
+
 ## 0.78.1 — 2026-12-11
 
 - `reload` 不再走「产物比源码新就跳过构建」的快捷路径：那句话对 `run` 是对的，对 `reload` 是错的——用户调 `reload` 就是刚改完代码，跳过构建会“成功”却没编译任何东西。
