@@ -1,6 +1,6 @@
 {
   "name": "dsh-harmonyos-agent",
-  "version": "0.80.6",
+  "version": "0.80.7",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -54,6 +54,7 @@
     }
   }
 }
+
 
 
 

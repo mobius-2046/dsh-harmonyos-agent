@@ -804,6 +804,7 @@ const TREE_API = '/api2/harmony/tree'
       '.ht-click{color:var(--dsw-alias-state-success-primary)}',
       '.ht-hint{padding:16px;font-size:13px;color:var(--dsw-alias-label-secondary)}',
       '.ht-error{color:var(--dsw-alias-state-error-primary)}',
+      '.ht-probe{margin-top:6px;font-size:11px;color:var(--dsw-alias-label-secondary);word-break:break-all}',
       '.ht-note{font-size:12px;color:var(--dsw-alias-label-secondary)}',
     ].join('')
 
@@ -1065,7 +1066,18 @@ const TREE_API = '/api2/harmony/tree'
         ),
         note ? h('div', { className: 'ht-note' }, note) : null,
         state === 'loading' ? h('div', { className: 'ht-hint' }, t('treeLoading')) : null,
-        state === 'empty' ? h('div', { className: 'ht-hint' }, data?.message ?? t('treeEmpty')) : null,
+        state === 'empty' ? h('div', { className: 'ht-hint' },
+          data?.message ?? t('treeEmpty'),
+          // "No devices" from inside the Host can also mean its hdc cannot reach
+          // a server; show which binary answered and what it printed.
+          data?.probe
+            ? h('div', { className: 'ht-probe' },
+              `${data.probe.hdc}${data.probe.exitCode === null ? '' : ` · exit ${data.probe.exitCode}`}`,
+              data.probe.firstLine ? ` · ${data.probe.firstLine}` : '',
+              Array.isArray(data.tried) && data.tried.length > 1 ? `（试了 ${data.tried.length} 个 hdc）` : '',
+            )
+            : null,
+        ) : null,
         state === 'error' ? h('div', { className: 'ht-hint ht-error' }, error) : null,
         state === 'ready' ? h('div', { className: 'ht-meta' },
           t('treeSummary', { n: data.total, d: data.maxDepth }),
@@ -3033,4 +3045,3 @@ const TREE_API = '/api2/harmony/tree'
     }
   },
 })
-

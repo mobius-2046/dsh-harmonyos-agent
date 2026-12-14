@@ -1,3 +1,8 @@
+## 0.80.7 — 2026-12-14
+
+- 设备列表解析修正：`parseHdcTargets` 返回的是 id 数组本身，树路由却按 `{ devices }` 取值，拿到 `undefined`，于是两台手机都插着时页签仍报「没有已连接的设备」（`pickTreeDevice` 的 `undefined` 兜底掩盖了它）。
+- 设备探测依次尝试当前首选、SDK、最新三个 hdc，任一个能列出设备就用；空列表时把「哪个 hdc、退出码、首行输出」一起回给页签，空态下方显示这行诊断，不再只给一句「没有设备」。
+- 自测加回归：`parseHdcTargets` 必须返回数组、树路由不得再取 `.devices`；164/165 → 165/165。
 ## 0.80.6 — 2026-12-14
 
 - 补上 0.80.4 漏声明的 `BASE_URL`：`lib/treeroutes.js` 与 `lib/coderoutes.js` 用了却没定义，树页签因此报 `ReferenceError: BASE_URL is not defined`（异常被新包装层转成 500+JSON 后才看见）；自测加「用到 BASE_URL 必须声明」。
@@ -878,6 +883,7 @@ matrix: "009180680c438f8f=run;03516892320539=install;0412ab=uninstall"
 ## 0.1.0 — 2026-11-09
 
 - 首个可用版本：`harmony` 预设 + 三份技能。
+
 
 
 

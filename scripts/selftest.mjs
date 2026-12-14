@@ -16,7 +16,7 @@ import { apply, SKILLS } from '../index.js'
 import { harmonyPreset } from '../lib/preset.js'
 import { parseJson5Loose, readProjectModel, formatProjectModel } from '../lib/projectmodel.js'
 import { createBudget } from '../lib/budget.js'
-import { createLogRoutes } from '../lib/hilog.js'
+import { createLogRoutes, parseHdcTargets } from '../lib/hilog.js'
 import { parseDeviceInfo } from '../lib/deviceinfo.js'
 import { locateDocs, lookupApi, readDoc, searchDocs } from '../lib/docs.js'
 import { buildIndex, indexStatus, searchIndex, sqliteAvailable } from '../lib/docindex.js'
@@ -2249,6 +2249,11 @@ check('树路由按显式→记住→唯一台挑选设备', () => {
   // instead of throwing on `.includes` (that throw surfaced as a bare 400).
   assert.deepEqual(pickTreeDevice(undefined), { device: null, reason: 'none' })
   assert.deepEqual(pickTreeDevice(null, { device: 'a' }), { device: null, reason: 'none' })
+  // `parseHdcTargets` returns the array itself; reading `.devices` off it made
+  // the tab report "no devices" with two phones plugged in.
+  assert.deepEqual(parseHdcTargets(['a', 'b', '[Empty]']), ['a', 'b'])
+  const treeSource = readFileSync(new URL('../lib/treeroutes.js', import.meta.url), 'utf8')
+  assert.equal(treeSource.includes('parseHdcTargets(result.lines).devices'), false, 'parseHdcTargets is not a { devices } result')
   assert.match(treeEmptyReason('ambiguous'), /指定一台/)
   assert.match(treeEmptyReason('none'), /没有已连接的设备/)
 })
@@ -2270,6 +2275,4 @@ for (const result of results) {
 }
 console.log(`\n${results.length - failed.length}/${results.length} passed`)
 process.exit(failed.length === 0 ? 0 : 1)
-
-
 
