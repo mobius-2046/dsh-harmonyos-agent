@@ -1264,6 +1264,12 @@ check('route handlers accept a relative request URL', async () => {
   for (const file of ['lib/hilog.js', 'lib/coderoutes.js', 'lib/treeroutes.js', 'lib/settingsroutes.js']) {
     const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
     assert.equal(/new URL\(request\.url\)/.test(text), false, `${file} must parse request.url against a base`)
+    // The base has to be declared in the same module: 0.80.4 shipped a
+    // `new URL(request.url, BASE_URL)` without the `const`, so every tree
+    // request died with `ReferenceError: BASE_URL is not defined`.
+    if (text.includes('BASE_URL')) {
+      assert.match(text, /^const BASE_URL = /m, `${file} uses BASE_URL without declaring it`)
+    }
   }
   const { createSettingsRoutes } = await import('../lib/settingsroutes.js')
   const route = createSettingsRoutes().find((entry) => entry.methods.includes('GET'))
@@ -2239,6 +2245,10 @@ check('树路由按显式→记住→唯一台挑选设备', () => {
   assert.deepEqual(pickTreeDevice(['a'], {}), { device: 'a', reason: 'only' })
   assert.deepEqual(pickTreeDevice([], {}), { device: null, reason: 'none' })
   assert.deepEqual(pickTreeDevice(['a', 'b'], {}), { device: null, reason: 'ambiguous' })
+  // A failed device probe hands `undefined` over; the picker must answer "none"
+  // instead of throwing on `.includes` (that throw surfaced as a bare 400).
+  assert.deepEqual(pickTreeDevice(undefined), { device: null, reason: 'none' })
+  assert.deepEqual(pickTreeDevice(null, { device: 'a' }), { device: null, reason: 'none' })
   assert.match(treeEmptyReason('ambiguous'), /指定一台/)
   assert.match(treeEmptyReason('none'), /没有已连接的设备/)
 })

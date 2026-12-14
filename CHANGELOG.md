@@ -1,3 +1,8 @@
+## 0.80.6 — 2026-12-14
+
+- 补上 0.80.4 漏声明的 `BASE_URL`：`lib/treeroutes.js` 与 `lib/coderoutes.js` 用了却没定义，树页签因此报 `ReferenceError: BASE_URL is not defined`（异常被新包装层转成 500+JSON 后才看见）；自测加「用到 BASE_URL 必须声明」。
+- `pickTreeDevice` 对 `undefined`/非数组的设备列表给 `none`，不再在 `.includes` 上抛 `TypeError`（设备探测失败时会走到这里）。
+- 自测 165/165；直接以相对 URL 调 `GET /api2/harmony/tree?bounds=0` 回 200。
 ## 0.80.5 — 2026-12-14
 
 - 资源抛错不再变成无正文的 400：包装层捕获后回 500 + JSON { ok:false, error }，页签直接显示真实报错（第三次「400 无正文」就是因此看不清）。
@@ -873,6 +878,7 @@ matrix: "009180680c438f8f=run;03516892320539=install;0412ab=uninstall"
 ## 0.1.0 — 2026-11-09
 
 - 首个可用版本：`harmony` 预设 + 三份技能。
+
 
 
 
