@@ -203,7 +203,8 @@ const TREE_API = '/api2/harmony/tree'
       treeRefresh: '刷新',
       treeBounds: '坐标',
       treeLoading: '正在读取界面树…',
-      treeEmpty: '没有已连接的设备',
+    treeEmpty: '没有已连接的设备',
+    treeTappable: '可点',
       treeSummary: '{n} 个节点 · 最深 {d} 层',
       treeTruncated: '只显示前 {n} 个',
       treeTapDone: '已点击 {type}',
@@ -380,7 +381,8 @@ const TREE_API = '/api2/harmony/tree'
       treeRefresh: 'Refresh',
       treeBounds: 'Bounds',
       treeLoading: 'Reading the component tree…',
-      treeEmpty: 'No device attached',
+    treeEmpty: 'No device attached',
+    treeTappable: 'tap',
       treeSummary: '{n} nodes · depth {d}',
       treeTruncated: 'showing the first {n}',
       treeTapDone: 'Tapped {type}',
@@ -796,12 +798,17 @@ const TREE_API = '/api2/harmony/tree'
       '.ht-toggle{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary)}',
       '.ht-meta{font-size:12px;color:var(--dsw-alias-label-secondary)}',
       '.ht-list{flex:1;overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px}',
-      '.ht-row{display:flex;align-items:baseline;gap:4px;padding:2px 6px;border-radius:6px;font-family:ui-monospace,monospace;font-size:12px;cursor:pointer}',
+      '.ht-list{padding:4px}',
+      '.ht-row{display:flex;align-items:center;gap:8px;min-height:26px;padding:1px 8px 1px 2px;border-radius:6px;font-size:12px;cursor:pointer;line-height:1.4}',
       '.ht-row:hover{background:var(--dsw-alias-bg-layer-2)}',
-      '.ht-type{color:var(--dsw-alias-brand-primary)}',
-      '.ht-text{color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.ht-id{color:var(--dsw-alias-label-secondary)}',
-      '.ht-click{color:var(--dsw-alias-state-success-primary)}',
+      '.ht-row-click .ht-type{box-shadow:inset 2px 0 0 var(--dsw-alias-state-success-primary)}',
+      '.ht-guide{flex:none;align-self:stretch;border-left:1px solid var(--dsw-alias-border-l2);margin-left:2px}',
+      '.ht-type{flex:none;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,monospace;font-size:11px;padding:1px 6px;border-radius:4px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1)}',
+      '.ht-type-control{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}',
+      '.ht-type-text{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}',
+      '.ht-type-media{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}',
+      '.ht-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary)}',
+      '.ht-mark{flex:none;font-size:10px;color:var(--dsw-alias-state-success-primary);opacity:.85}',
       '.ht-hint{padding:16px;font-size:13px;color:var(--dsw-alias-label-secondary)}',
       '.ht-error{color:var(--dsw-alias-state-error-primary)}',
       '.ht-probe{margin-top:6px;font-size:11px;color:var(--dsw-alias-label-secondary);word-break:break-all}',
@@ -988,6 +995,19 @@ const TREE_API = '/api2/harmony/tree'
     }
     /* @highlight-end */
 
+    // Container / control / text / media only decide the badge colour; a reader
+    // scans the left column for shape, the right column for the actual widget.
+    const TREE_BOX = /^(Column|Row|Stack|Flex|Grid|GridItem|RelativeContainer|List|ListItem|Scroll|Swiper|Tabs|TabContent|Navigation|NavDestination|Page|SideBarContainer|WaterFlow|Refresh)$/
+    const TREE_CONTROL = /(Button|Toggle|Checkbox|Radio|Slider|Search|TextInput|TextArea|Select|Menu|MenuItem|TabBar|Progress)$/
+    function treeKind(type) {
+      const name = String(type ?? '')
+      if (TREE_CONTROL.test(name)) return 'control'
+      if (TREE_BOX.test(name)) return 'box'
+      if (/Text|Label|Span/.test(name)) return 'text'
+      if (/Image|Video|Canvas|Shape/.test(name)) return 'media'
+      return 'plain'
+    }
+
     function TreePage(props) {
       const t = React.useMemo(() => translator(props.t), [props.t])
       const [state, setState] = React.useState('loading')
@@ -1083,18 +1103,21 @@ const TREE_API = '/api2/harmony/tree'
           t('treeSummary', { n: data.total, d: data.maxDepth }),
           data.truncated ? ` · ${t('treeTruncated', { n: data.shown })}` : '',
         ) : null,
-        state === 'ready' ? h('div', { className: 'ht-list' }, rows.map((node, index) => h('div', {
-          key: index,
-          className: 'ht-row',
-          style: { paddingLeft: `${8 + (Number(node.depth) || 0) * 12}px` },
-          title: Array.isArray(node.bounds) ? node.bounds.join(', ') : '',
-          onClick: () => tap(node),
-        },
-          h('span', { className: 'ht-type' }, String(node.type ?? '')),
-          node.text ? h('span', { className: 'ht-text' }, ` "${String(node.text)}"`) : null,
-          node.id ? h('span', { className: 'ht-id' }, ` #${String(node.id)}`) : null,
-          node.clickable ? h('span', { className: 'ht-click' }, ' *') : null,
-        ))) : null,
+        state === 'ready' ? h('div', { className: 'ht-list' }, rows.map((node, index) => {
+          const depth = Number(node.depth) || 0
+          const label = node.text || (node.id ? `#${node.id}` : '')
+          return h('div', {
+            key: index,
+            className: `ht-row${node.clickable ? ' ht-row-click' : ''}`,
+            title: node.bounds ? String(node.bounds) : '',
+            onClick: () => tap(node),
+          },
+            h('span', { className: 'ht-guide', style: { width: `${depth * 12}px` } }),
+            h('span', { className: `ht-type ht-type-${treeKind(node.type)}` }, String(node.type ?? 'Node')),
+            h('span', { className: 'ht-label' }, label),
+            node.clickable ? h('span', { className: 'ht-mark' }, t('treeTappable')) : null,
+          )
+        })) : null,
       )
     }
 
