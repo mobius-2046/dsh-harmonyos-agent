@@ -257,6 +257,24 @@ export function apply(ctx) {
       warn(new Error('webServer.register is unavailable'))
       return
     }
+    // A credential-free probe: it lets a local shell ask "did this bundle's
+    // Host half mount routes at all, and what does the carrier hand over?"
+    // without a browser session. It exposes nothing about the project.
+    try {
+      webCtx.effect(() => server.register({
+        kind: 'exact',
+        path: '/api2/harmony/__selfcheck',
+        auth: 'anonymous',
+        resource: async (request) => new Response(JSON.stringify({
+          ok: true,
+          url: typeof request?.url === 'string' ? request.url : String(request?.url),
+          method: request?.method ?? null,
+        }), { headers: { 'content-type': 'application/json; charset=utf-8' } }),
+      }), 'harmony: selfcheck')
+    } catch (error) {
+      warn(error)
+    }
+
     for (const route of harmonyRoutes()) {
       try {
         // `register` returns the disposer; `effect` ties it to this fiber so a
@@ -272,7 +290,19 @@ export function apply(ctx) {
                 headers: { allow: route.methods.join(', ') },
               })
             }
-            return await route.fetch(request)
+            // The carrier answers a throwing resource with an empty 400, which
+            // tells the reader nothing. Convert the throw into a JSON body so
+            // the page shows the real message instead of a status code.
+            try {
+              return await route.fetch(request)
+            } catch (error) {
+              const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+              warn(error)
+              return new Response(JSON.stringify({ ok: false, error: `${route.path}: ${message}` }), {
+                status: 500,
+                headers: { 'content-type': 'application/json; charset=utf-8' },
+              })
+            }
           },
         }), `harmony: ${route.path}`)
       } catch (error) {
