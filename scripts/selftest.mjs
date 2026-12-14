@@ -1257,6 +1257,20 @@ check('routes are registered inside ctx.effect as webServer resources', () => {
   assert.ok(!/webCtx\.connection\.fetch\.register\(/.test(source), 'no bare registration left behind')
 })
 
+check('route handlers accept a relative request URL', async () => {
+  // The browser carrier hands over a Request built from a pathname; `new URL`
+  // throws on a relative URL and a throwing resource is answered as a bare 400,
+  // which is what the tree tab showed twice before this was pinned down.
+  for (const file of ['lib/hilog.js', 'lib/coderoutes.js', 'lib/treeroutes.js', 'lib/settingsroutes.js']) {
+    const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
+    assert.equal(/new URL\(request\.url\)/.test(text), false, `${file} must parse request.url against a base`)
+  }
+  const { createSettingsRoutes } = await import('../lib/settingsroutes.js')
+  const route = createSettingsRoutes().find((entry) => entry.methods.includes('GET'))
+  const response = await route.fetch({ url: '/api2/harmony/settings' })
+  assert.equal(response.status, 200, 'a relative URL must still answer')
+})
+
 check('device badge checks the status code before parsing JSON', () => {
   const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
   const start = source.indexOf('function useDeviceList')

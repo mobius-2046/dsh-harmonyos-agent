@@ -1,3 +1,11 @@
+## 0.80.4 — 2026-12-14
+
+- 找到 400 的真因：浏览器通道交给资源的是**相对 URL**（如 /api2/harmony/tree?bounds=0），
+ew URL(request.url) 在相对地址上抛 ERR_INVALID_URL；按通道的语义，「资源抛错」对外就是**无正文的 400**。四个路由文件里 5 处 
+ew URL(request.url) 全部改成 
+ew URL(request.url, BASE_URL)。
+- 自测新增回归：路由文件不得再出现裸 
+ew URL(request.url)，且设置路由用相对 URL 调用必须回 200。165/165。
 ## 0.80.3 — 2026-12-14
 
 - 数据路由从 /api/harmony/* 挪到 /api2/harmony/*：/api 是连接层（RPC）独占的前缀，挂在它下面的自定义路由在 DSH 0.3.0-rc.1 上先被 RPC 通道截走，答的是无正文的 400。dsh-hdc-bridge 用 /api2/ 也是这个原因。
@@ -861,5 +869,6 @@ matrix: "009180680c438f8f=run;03516892320539=install;0412ab=uninstall"
 ## 0.1.0 — 2026-11-09
 
 - 首个可用版本：`harmony` 预设 + 三份技能。
+
 
 
