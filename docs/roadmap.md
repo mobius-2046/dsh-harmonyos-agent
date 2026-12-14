@@ -39,7 +39,7 @@
 
 **两步走**：
 1. `harmony reload`（稳）：常驻 `hvigorw assembleHap --mode module --watch`，改文件后只重编增量，接 `hdc install -r` + `aa start`；每轮打印编译 / 安装 / 启动耗时。验收：改一行 Text，连续 10 轮里 ≥8 轮 30 秒内看到界面变化；失败要分清是编译失败还是装机失败。
-2. `reload --mode hot`（HQF）：`--hot-compile` / `--hot-reload-build` 产出 `.hqf` 后推给设备就地替换页面。先手动实验确认对普通 debug HAP 是否生效；不通就退回步骤 1 并写明限制（是否要求 DevEco 在跑、是否只支持调试态）。
+2. `reload --mode hot`（HQF）：**2026-12-14 实验结论——纯 CLI 走不通**。在 `samples/hello-app` 上跑 `assembleHap --hot-reload-build`：构建成功（19.7s），但产物只有 `entry-default-unsigned.hap`，没有任何 `.hqf`，日志里 `hot`/`hqf` 零命中，进程构建完就退出（DevEco 里那种常驻 watch 没有出现）。判断：HQF 需要 DevEco 的 hot reload 服务（额外端口/会话参数）配合，不是 hvigor 命令行单独能产出的东西。因此不做 `--mode hot`，`reload` 的定位写清楚：省的是装配与重装，不是编译本身。以后真要做热重载，入口是 DevEco 的调试通道，不是本插件。
 
 **改动面**：`lib/tools.js` 新增 `reload` 分支（复用 `build()` 的产物发现与 `installOnDevice`），`lib/locate.js` 复用 `resolveHvigorw`；新文件 `lib/watch.js` 管常驻进程与输出增量解析。约 300–400 行。
 

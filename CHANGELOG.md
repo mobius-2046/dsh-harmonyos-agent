@@ -1,3 +1,10 @@
+## 0.80.0 — 2026-12-14
+
+- 新增右侧页签「组件树」：和 hilog 并排，打开即读当前设备的界面层级（`uitest dumpLayout` → `buildUiTree`），可刷新、可切「坐标」，点任意一行等于点该节点的中心（走 `uitest uiInput click`），点完自动重读一次。
+- 新增 Host 路由 `GET /api/harmony/tree`（设备按「显式 → 上次使用 → 唯一一台」挑选，多台未指定时明确说「先指定一台」）与 `POST /api/harmony/tree/tap`；两条都带 `requestBody`，注册仍在 `ctx.effect` 里。
+- 面板不再只靠模型：看一眼屏幕、点一下控件都能在页签里完成，省掉一轮工具调用。
+- 自测加三条（查询串解析与钳制、设备挑选顺序、路由形状），164/164。
+
 ## 0.79.0 — 2026-12-11
 
 - 新增 `ui op=tree`：把 uitest 的 `dumpLayout` 还原成缩进的组件树（`Column ├ Row └ Text "登录"`），补上 `op=dump` 丢掉的结构信息。默认最多 300 个节点、最深 40 层，`bounds: true` 时在每行末尾附坐标，返回 `data.nodes` 结构化数组与 `total`/`maxDepth`/`truncated`。

@@ -65,6 +65,7 @@ dsh plugin --profile desktop add dsh-harmonyos-agent
 | 技能 | `harmony-project`、`harmony-arkts`、`harmony-build-deploy`、`harmony-ohpm`、`harmony-uiux`（界面评审标准：断点、热区、三态） |
 | 工具 | 一个 `harmony`，十九个动作，见下表 |
 | 日志面板 | 侧边栏 **hilog** 图标 → 全屏日志页：设备切换、级别/进程/关键字过滤、实时跟随、快照与对比 |
+| 组件树页签 | 右侧页签 **组件树**：当前设备的界面层级（缩进树 + 文本/id/可点标记），可刷新、看坐标，点一行就在设备上点该节点（0.80.0，需重启后可见） |
 | 设备徽标 | 侧边栏左下角的小手机图标：绿色胶囊=在线台数；点开看每台的机型、序列号、API、电量、温度、内存与存储 |
 
 三个模式不是三个 agent，而是同一个会话的三种状态：

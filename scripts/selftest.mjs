@@ -27,6 +27,7 @@ import { assertEventually } from '../lib/uiassert.js'
 import { waitUntil } from '../lib/wait.js'
 import { assertUi, uiFingerprint } from '../lib/uiassert.js'
 import { buildUiTree } from '../lib/uitree.js'
+import { createTreeRoutes, pickTreeDevice, treeEmptyReason, treeQuery } from '../lib/treeroutes.js'
 import { absoluteMaterials, foreignProfileOwner, inspectCertificate, parseSigningConfigs, pickSignInput, signingReport } from '../lib/signing.js'
 import { acquireBuildLock, activeHvigorProcesses, lockPath, releaseBuildLock } from '../lib/lock.js'
 import { chooseSocket, describeTargets, domExpression, formatDomTree, parseDevtoolsSockets, unsafeExpression } from '../lib/webview.js'
@@ -1907,7 +1908,7 @@ await checkAsync('settings view and route never expose a secret', async () => {
       assert.equal(route.requestBody, 'buffered', 'DSH 0.2.2 rejects routes without a body mode')
     }
     const index = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
-    assert.match(index, /createSettingsRoutes\(\)\]/, 'the host registers the settings routes')
+    assert.match(index, /createSettingsRoutes\(\), \.\.\.createTreeRoutes\(\)\]/, 'the host registers the settings and tree routes')
     assert.match(index, /webCtx\.effect\(\(\) => register\(route\)/, 'registration stays inside the fiber scope')
   } finally {
     if (previous === undefined) delete process.env.DSH_HARMONY_CONFIG
@@ -2206,6 +2207,34 @@ check('组件树可以带 bounds', () => {
   const tree = { attributes: { type: 'Text', text: 'a', bounds: '[1,2][3,4]' } }
   assert.match(buildUiTree(tree, { bounds: true }).lines[0], /\[1,2\]\[3,4\]/)
   assert.ok(!buildUiTree(tree).lines[0].includes('[1,2]'), '默认不打印坐标')
+})
+
+check('树路由的查询串按约定解析', () => {
+  assert.deepEqual(treeQuery(''), { device: '', maxNodes: 300, bounds: false })
+  assert.deepEqual(treeQuery('?device=abc&bounds=1&maxNodes=50'), { device: 'abc', maxNodes: 50, bounds: true })
+  assert.equal(treeQuery('?maxNodes=0').maxNodes, 300, '0 不是合法上限，退回默认')
+  assert.equal(treeQuery('?maxNodes=99999').maxNodes, 2000, '上限被夹到 2000')
+})
+
+check('树路由按显式→记住→唯一台挑选设备', () => {
+  assert.deepEqual(pickTreeDevice(['a', 'b'], { device: 'b', last: 'a' }), { device: 'b', reason: 'explicit' })
+  assert.deepEqual(pickTreeDevice(['a', 'b'], { device: 'zzz', last: 'a' }), { device: 'a', reason: 'remembered' })
+  assert.deepEqual(pickTreeDevice(['a'], {}), { device: 'a', reason: 'only' })
+  assert.deepEqual(pickTreeDevice([], {}), { device: null, reason: 'none' })
+  assert.deepEqual(pickTreeDevice(['a', 'b'], {}), { device: null, reason: 'ambiguous' })
+  assert.match(treeEmptyReason('ambiguous'), /指定一台/)
+  assert.match(treeEmptyReason('none'), /没有已连接的设备/)
+})
+
+check('树路由带 requestBody 且有读与点击两条', () => {
+  const routes = createTreeRoutes()
+  assert.equal(routes.length, 2)
+  const read = routes.find((route) => route.path === '/api/harmony/tree')
+  const tap = routes.find((route) => route.path === '/api/harmony/tree/tap')
+  assert.equal(read.methods[0], 'GET')
+  assert.equal(read.requestBody, 'buffered', '缺 requestBody 的路由在 0.2.2 上会注册失败')
+  assert.equal(tap.methods[0], 'POST')
+  assert.equal(typeof tap.fetch, 'function')
 })
 
 const failed = results.filter((result) => !result.ok)

@@ -6,6 +6,10 @@ window.__ModuleLoader__.load({
 
     /** The id shared by the sidebar entry and the main panel it opens. */
     const PANEL_ID = 'harmony-logs'
+/** The component-tree tab, beside the log tab. */
+const TREE_ID = 'harmony-tree'
+/** Host route that dumps the device UI tree for the tab. */
+const TREE_API = '/api/harmony/tree'
     const CODES_API = '/api/harmony/code'
     /** Preferences route registered by lib/settingsroutes.js. */
     const SETTINGS_API = '/api/harmony/settings'
@@ -195,6 +199,14 @@ window.__ModuleLoader__.load({
 
     const zh = {
       panel: 'hilog',
+      treeTab: '组件树',
+      treeRefresh: '刷新',
+      treeBounds: '坐标',
+      treeLoading: '正在读取界面树…',
+      treeEmpty: '没有已连接的设备',
+      treeSummary: '{n} 个节点 · 最深 {d} 层',
+      treeTruncated: '只显示前 {n} 个',
+      treeTapDone: '已点击 {type}',
       title: 'hilog 日志',
       device: '设备',
       devicesNone: '无设备',
@@ -364,6 +376,14 @@ window.__ModuleLoader__.load({
 
     const en = {
       panel: 'hilog',
+      treeTab: 'Components',
+      treeRefresh: 'Refresh',
+      treeBounds: 'Bounds',
+      treeLoading: 'Reading the component tree…',
+      treeEmpty: 'No device attached',
+      treeSummary: '{n} nodes · depth {d}',
+      treeTruncated: 'showing the first {n}',
+      treeTapDone: 'Tapped {type}',
       title: 'hilog logs',
       device: 'Device',
       devicesNone: 'No device',
@@ -769,6 +789,22 @@ window.__ModuleLoader__.load({
       '.hs-link:hover{text-decoration:underline}',
       '.hs-dot{opacity:.5}',
       '.hs-path{word-break:break-all}',
+      '.ht-root{display:flex;flex-direction:column;height:100%;gap:8px;padding:10px;overflow:hidden}',
+      '.ht-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.ht-title{font-weight:600;color:var(--dsw-alias-label-primary)}',
+      '.ht-device{font-family:ui-monospace,monospace;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.ht-toggle{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.ht-meta{font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.ht-list{flex:1;overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px}',
+      '.ht-row{display:flex;align-items:baseline;gap:4px;padding:2px 6px;border-radius:6px;font-family:ui-monospace,monospace;font-size:12px;cursor:pointer}',
+      '.ht-row:hover{background:var(--dsw-alias-bg-layer-2)}',
+      '.ht-type{color:var(--dsw-alias-brand-primary)}',
+      '.ht-text{color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.ht-id{color:var(--dsw-alias-label-secondary)}',
+      '.ht-click{color:var(--dsw-alias-state-success-primary)}',
+      '.ht-hint{padding:16px;font-size:13px;color:var(--dsw-alias-label-secondary)}',
+      '.ht-error{color:var(--dsw-alias-state-error-primary)}',
+      '.ht-note{font-size:12px;color:var(--dsw-alias-label-secondary)}',
     ].join('')
 
     if (typeof document !== 'undefined' && document.getElementById(STYLE_ID) === null) {
@@ -950,6 +986,93 @@ window.__ModuleLoader__.load({
       return lines
     }
     /* @highlight-end */
+
+    function TreePage(props) {
+      const t = React.useMemo(() => translator(props.t), [props.t])
+      const [state, setState] = React.useState('loading')
+      const [data, setData] = React.useState(null)
+      const [error, setError] = React.useState('')
+      const [showBounds, setShowBounds] = React.useState(false)
+      const [note, setNote] = React.useState('')
+      const [busy, setBusy] = React.useState(false)
+
+      const load = React.useCallback(async () => {
+        setState('loading')
+        setError('')
+        try {
+          const response = await fetch(`${TREE_API}?bounds=${showBounds ? 1 : 0}`)
+          const body = await response.json().catch(() => null)
+          if (!response.ok || body === null) throw new Error(`HTTP ${response.status}`)
+          if (!body.ok) throw new Error(typeof body.error === 'string' ? body.error : '读取失败')
+          setData(body)
+          setState(body.device ? 'ready' : 'empty')
+        } catch (failure) {
+          setError(String(failure?.message ?? failure))
+          setState('error')
+        }
+      }, [showBounds])
+
+      React.useEffect(() => { load() }, [load])
+
+      // Tapping a row is the point of the tree: read the hierarchy, then act on
+      // one node without translating coordinates by hand.
+      const tap = React.useCallback(async (node) => {
+        const bounds = Array.isArray(node?.bounds) ? node.bounds.map((value) => Number(value)) : []
+        if (!data?.device || bounds.length < 4) return
+        const [x1, y1, x2, y2] = bounds
+        if (![x1, y1, x2, y2].every((value) => Number.isFinite(value))) return
+        setBusy(true)
+        setNote('')
+        try {
+          const response = await fetch(`${TREE_API}/tap`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ device: data.device, x: (x1 + x2) / 2, y: (y1 + y2) / 2 }),
+          })
+          const body = await response.json().catch(() => null)
+          if (!response.ok || !body?.ok) throw new Error(body?.error ?? `HTTP ${response.status}`)
+          setNote(t('treeTapDone', { type: String(node.type ?? '', ) }))
+          window.setTimeout(load, 800)
+        } catch (failure) {
+          setNote(String(failure?.message ?? failure))
+        } finally {
+          setBusy(false)
+        }
+      }, [data, load, t])
+
+      const rows = Array.isArray(data?.nodes) ? data.nodes : []
+      return h('div', { className: 'ht-root' },
+        h('div', { className: 'ht-bar' },
+          h('span', { className: 'ht-title' }, t('treeTab')),
+          data?.device ? h('span', { className: 'ht-device' }, data.device) : null,
+          h('label', { className: 'ht-toggle' },
+            h('input', { type: 'checkbox', checked: showBounds, onChange: (event) => setShowBounds(Boolean(event.target.checked)) }),
+            t('treeBounds'),
+          ),
+          h('button', { className: 'hs-btn', onClick: load, disabled: state === 'loading' || busy }, t('treeRefresh')),
+        ),
+        note ? h('div', { className: 'ht-note' }, note) : null,
+        state === 'loading' ? h('div', { className: 'ht-hint' }, t('treeLoading')) : null,
+        state === 'empty' ? h('div', { className: 'ht-hint' }, data?.message ?? t('treeEmpty')) : null,
+        state === 'error' ? h('div', { className: 'ht-hint ht-error' }, error) : null,
+        state === 'ready' ? h('div', { className: 'ht-meta' },
+          t('treeSummary', { n: data.total, d: data.maxDepth }),
+          data.truncated ? ` · ${t('treeTruncated', { n: data.shown })}` : '',
+        ) : null,
+        state === 'ready' ? h('div', { className: 'ht-list' }, rows.map((node, index) => h('div', {
+          key: index,
+          className: 'ht-row',
+          style: { paddingLeft: `${8 + (Number(node.depth) || 0) * 12}px` },
+          title: Array.isArray(node.bounds) ? node.bounds.join(', ') : '',
+          onClick: () => tap(node),
+        },
+          h('span', { className: 'ht-type' }, String(node.type ?? '')),
+          node.text ? h('span', { className: 'ht-text' }, ` "${String(node.text)}"`) : null,
+          node.id ? h('span', { className: 'ht-id' }, ` #${String(node.id)}`) : null,
+          node.clickable ? h('span', { className: 'ht-click' }, ' *') : null,
+        ))) : null,
+      )
+    }
 
     function CodePage(props) {
       const t = React.useMemo(() => translator(props.t), [props.t])
@@ -2832,6 +2955,40 @@ window.__ModuleLoader__.load({
             }, () => t('panel'))))
           } catch (error) {
             tabCtx.logger?.warn?.(`harmony right tab: ${error.message}`)
+          }
+          return () => {
+            for (const dispose of disposers.reverse()) {
+              try { dispose?.() } catch { /* already gone */ }
+            }
+          }
+        })
+
+        // The component tree is a read-only twin of `harmony ui op=tree`: same
+        // dump, rendered where the log panel lives so looking at a screen and
+        // acting on it do not need a model round trip.
+        if (!dockedElsewhere) ctx.inject(['sidebarRightTabs'], (treeCtx) => {
+          const disposers = []
+          try {
+            const tabs = treeCtx.sidebarRightTabs
+            if (!tabs || typeof tabs.register !== 'function') return
+            disposers.push(tabs.register({
+              id: TREE_ID,
+              kind: TREE_ID,
+              title: () => t('treeTab'),
+              icon: (size) => LogTabIcon(typeof size === 'number' ? size : 16),
+              guide: [{ id: TREE_ID, order: 60, title: () => t('treeTab') }],
+            }))
+            disposers.push(treeCtx.slots.inject('sidebar.right.pane.tab', () => treeCtx.slots.register({
+              name: 'sidebar.right.pane.tab',
+              key: TREE_ID,
+              locale: NS,
+            }, TreePage)))
+            disposers.push(treeCtx.slots.inject('sidebar.right.pane.tab.title', () => treeCtx.slots.register({
+              name: 'sidebar.right.pane.tab.title',
+              key: TREE_ID,
+            }, () => t('treeTab'))))
+          } catch (error) {
+            treeCtx.logger?.warn?.(`harmony tree tab: ${error.message}`)
           }
           return () => {
             for (const dispose of disposers.reverse()) {
