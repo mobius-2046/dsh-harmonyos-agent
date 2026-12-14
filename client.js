@@ -1001,8 +1001,20 @@ const TREE_API = '/api/harmony/tree'
         setError('')
         try {
           const response = await fetch(`${TREE_API}?bounds=${showBounds ? 1 : 0}`)
-          const body = await response.json().catch(() => null)
-          if (!response.ok || body === null) throw new Error(`HTTP ${response.status}`)
+          const text = await response.text()
+          let body = null
+          try {
+            body = text.trim() === '' ? null : JSON.parse(text)
+          } catch {
+            body = null
+          }
+          // A 400 here means the Host route is not mounted in the running
+          // process (new code needs one Harness restart); say so instead of
+          // showing a bare status code.
+          if (!response.ok || body === null) {
+            const hint = response.status === 400 || response.status === 404 ? '（Host 侧路由还没生效，重启一次 Harness）' : ''
+            throw new Error(`HTTP ${response.status}${hint}${text.trim() === '' ? '' : `：${text.trim().slice(0, 120)}`}`)
+          }
           if (!body.ok) throw new Error(typeof body.error === 'string' ? body.error : '读取失败')
           setData(body)
           setState(body.device ? 'ready' : 'empty')

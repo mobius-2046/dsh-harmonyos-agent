@@ -1,3 +1,8 @@
+## 0.80.1 — 2026-12-14
+
+- 修点击路由的请求体解析：Fetch 交给处理器的是流，`String(request.body)` 只会得到 `"[object ReadableStream]"`，于是每次点节点都回 400。改成 `await request.text()` 再解析。
+- 页签的错误提示带上状态码与响应片段；400/404 时直接提示「Host 侧路由还没生效，重启一次 Harness」，不再只显示一个数字。
+
 ## 0.80.0 — 2026-12-14
 
 - 新增右侧页签「组件树」：和 hilog 并排，打开即读当前设备的界面层级（`uitest dumpLayout` → `buildUiTree`），可刷新、可切「坐标」，点任意一行等于点该节点的中心（走 `uitest uiInput click`），点完自动重读一次。
