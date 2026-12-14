@@ -1248,10 +1248,12 @@ check('every fetch route declares methods and requestBody', () => {
   }
 })
 
-check('routes are registered inside ctx.effect on the bound service', () => {
+check('routes are registered inside ctx.effect as webServer resources', () => {
   const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
-  assert.ok(source.includes('connection.fetch.register.bind(connection.fetch)'), 'register must be bound to the service')
-  assert.ok(source.includes('webCtx.effect(() => register(route)'), 'a bare register() call does not reach the /api mux')
+  assert.ok(source.includes("server.register({"), 'routes must be handed to webServer.register')
+  assert.ok(source.includes('webCtx.effect(() => server.register({'), 'the disposer must be owned by the fiber effect')
+  assert.ok(source.includes("auth: 'required'"), 'panel routes must require an admitted principal')
+  assert.ok(!/connection\.fetch\.register\(/.test(source), 'the connection.fetch path answered 400 on 0.3.0-rc.1')
   assert.ok(!/webCtx\.connection\.fetch\.register\(/.test(source), 'no bare registration left behind')
 })
 
@@ -1500,7 +1502,7 @@ check('code page is registered as a panel and a page, and its route is hosted', 
   assert.ok(client.includes('CODES_API'), 'the page talks to the code route')
   const index = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
   assert.ok(index.includes('createCodeRoutes()'), 'the host registers the code route')
-  assert.ok(index.includes('createLogRoutes(), ...createCodeRoutes()'), 'both route sets are mounted in one loop')
+  assert.ok(index.includes('...createLogRoutes(),') && index.includes('...createCodeRoutes(),'), 'both route sets are mounted in one list')
 })
 
 rmSync(codeFixture, { recursive: true, force: true })
@@ -1908,8 +1910,9 @@ await checkAsync('settings view and route never expose a secret', async () => {
       assert.equal(route.requestBody, 'buffered', 'DSH 0.2.2 rejects routes without a body mode')
     }
     const index = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
-    assert.match(index, /createSettingsRoutes\(\), \.\.\.createTreeRoutes\(\)\]/, 'the host registers the settings and tree routes')
-    assert.match(index, /webCtx\.effect\(\(\) => register\(route\)/, 'registration stays inside the fiber scope')
+    assert.match(index, /\.\.\.createSettingsRoutes\(\),/, 'the host registers the settings routes')
+    assert.match(index, /\.\.\.createTreeRoutes\(\),/, 'the host registers the tree routes')
+    assert.match(index, /webCtx\.effect\(\(\) => server\.register\(\{/, 'registration stays inside the fiber scope')
   } finally {
     if (previous === undefined) delete process.env.DSH_HARMONY_CONFIG
     else process.env.DSH_HARMONY_CONFIG = previous
@@ -2243,3 +2246,4 @@ for (const result of results) {
 }
 console.log(`\n${results.length - failed.length}/${results.length} passed`)
 process.exit(failed.length === 0 ? 0 : 1)
+

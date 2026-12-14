@@ -233,33 +233,48 @@ export function apply(ctx) {
     }
   })
 
-  // The hilog panel's data path. The Client half (client.js) is a page module
-  // and cannot spawn hdc, so the Host exposes two exact Fetch routes on the
-  // authenticated `/api` channel; the panel streams NDJSON from them. Without a
-  // `connection` service (a CLI or TUI profile) the panel simply never loads,
-  // so the optional injection keeps this bundle usable in those compositions.
-  ctx.inject(['connection'], (webCtx) => {
-    const connection = webCtx.get('connection')
-    const register = typeof connection?.fetch?.register === 'function'
-      ? connection.fetch.register.bind(connection.fetch)
-      : undefined
+  // The panel's data path. The Client half (client.js) is a page module and
+  // cannot spawn hdc, so the Host serves plain HTTP resource routes under
+  // `/api/harmony/*`. We register on `webServer` (the browser carrier) rather
+  // than `connection.fetch`: on DSH 0.3.0-rc.1 the latter only reached the
+  // `/api` mux for transport-owned shapes and answered our GETs with a bare
+  // 400. `webServer` takes a `resource(request) => Response`, which is exactly
+  // what the route factories already return.
+  const harmonyRoutes = () => [
+    ...createLogRoutes(),
+    ...createCodeRoutes(),
+    ...createSettingsRoutes(),
+    ...createTreeRoutes(),
+  ]
+
+  ctx.inject(['webServer'], (webCtx) => {
+    const server = webCtx.get('webServer')
     const warn = (error) => {
       const message = error instanceof Error ? error.message : String(error)
       webCtx.logger?.warn?.(`harmony routes: ${message}`)
     }
-    if (register === undefined) {
-      warn(new Error('connection.fetch.register is unavailable'))
+    if (typeof server?.register !== 'function') {
+      warn(new Error('webServer.register is unavailable'))
       return
     }
-    // `register` hands a route to the harness for the lifetime of the calling
-    // fiber and returns a disposer. Calling it bare works on older releases,
-    // but on 0.2.2 the route never reaches the `/api` mux: the browser then
-    // gets the framework's plain-text 404, which is what turned into
-    // `"not found" is not valid JSON` in the device badge. Wrapping the call in
-    // `effect` is the shape shipped plugins use (`dsh-context` does the same).
-    for (const route of [...createLogRoutes(), ...createCodeRoutes(), ...createSettingsRoutes(), ...createTreeRoutes()]) {
+    for (const route of harmonyRoutes()) {
       try {
-        webCtx.effect(() => register(route), `harmony: ${route.methods.join(',')} ${route.path}`)
+        // `register` returns the disposer; `effect` ties it to this fiber so a
+        // plugin reload removes the routes instead of stacking duplicates.
+        webCtx.effect(() => server.register({
+          kind: 'exact',
+          path: route.path,
+          auth: 'required',
+          resource: async (request) => {
+            if (!route.methods.includes(request.method)) {
+              return new Response('method not allowed', {
+                status: 405,
+                headers: { allow: route.methods.join(', ') },
+              })
+            }
+            return await route.fetch(request)
+          },
+        }), `harmony: ${route.path}`)
       } catch (error) {
         warn(error)
       }
