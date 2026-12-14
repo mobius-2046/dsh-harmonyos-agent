@@ -1,3 +1,7 @@
+## 0.80.3 — 2026-12-14
+
+- 数据路由从 /api/harmony/* 挪到 /api2/harmony/*：/api 是连接层（RPC）独占的前缀，挂在它下面的自定义路由在 DSH 0.3.0-rc.1 上先被 RPC 通道截走，答的是无正文的 400。dsh-hdc-bridge 用 /api2/ 也是这个原因。
+- 客户端四个接口常量同步改前缀。
 ## 0.80.2 — 2026-12-14
 
 - 面板的数据路由改挂到 webServer（浏览器 HTTP 通道）而不是 connection.fetch：在 DSH 0.3.0-rc.1 上后者只对自有形状的请求生效，我们的 GET 被回了裸 400。webServer.register({ kind: 'exact', resource }) 收的正是 (request) => Response，与路由工厂的返回值一致。
@@ -857,4 +861,5 @@ matrix: "009180680c438f8f=run;03516892320539=install;0412ab=uninstall"
 ## 0.1.0 — 2026-11-09
 
 - 首个可用版本：`harmony` 预设 + 三份技能。
+
 

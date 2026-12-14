@@ -732,7 +732,7 @@ check('client registers a footer device badge that polls and lists ids', () => {
   const open = Number(source.match(/const DEVICE_POLL_OPEN = (\d+)/)?.[1])
   assert.ok(closed > open && open >= 1000, 'badge must poll slower while closed, and not spin')
   assert.ok(source.includes("className: isPreferred ? 'hd-item hd-item-default' : 'hd-item'"), 'popover must render one row per device id')
-  assert.ok(source.includes("PREFERRED_API = '/api/harmony/logs/preferred'"), 'badge must be able to change the default device')
+  assert.ok(source.includes("PREFERRED_API = '/api2/harmony/logs/preferred'"), 'badge must be able to change the default device')
   assert.ok(source.includes('DEVICE_POLL_CLOSED = 60000'), 'closed badge polls once a minute')
   assert.ok(source.includes("t('devicesCount', { n: devices.length })"), 'popover must show the count')
 })
@@ -961,9 +961,9 @@ async function checkAsync(name, fn) {
 }
 
 await checkAsync('preferred route refuses a payload without a usable id', async () => {
-  const route = createLogRoutes().find((entry) => entry.path === '/api/harmony/logs/preferred')
+  const route = createLogRoutes().find((entry) => entry.path === '/api2/harmony/logs/preferred')
   assert.ok(route, 'preferred route must exist')
-  const url = 'http://local/api/harmony/logs/preferred'
+  const url = 'http://local/api2/harmony/logs/preferred'
   assert.equal((await route.fetch(new Request(url, { method: 'POST', body: 'not json' }))).status, 400)
   assert.equal((await route.fetch(new Request(url, { method: 'POST', body: '{}' }))).status, 400)
 })
@@ -1225,7 +1225,7 @@ check('sign keeps report/verify/rebuild and no password path at all', () => {
   const settingsSource = readFileSync(new URL('../lib/settings.js', import.meta.url), 'utf8')
   assert.ok(!/signCredentials/.test(settingsSource), 'the credential reader is gone')
   const clientSource = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
-  assert.ok(!clientSource.includes('/api/harmony/sign'), 'no signing route left in the client')
+  assert.ok(!clientSource.includes('/api2/harmony/sign'), 'no signing route left in the client')
   assert.ok(!clientSource.includes('harmony-sign'), 'no signing settings section either')
 })
 
@@ -1481,7 +1481,7 @@ check('code symbol search finds declarations by name', () => {
 })
 
 check('code route answers tree/file/find and rejects non-project roots', () => {
-  const ask = (query) => handleCodeRequest(new URL(`http://x/api/harmony/code?${query}`))
+  const ask = (query) => handleCodeRequest(new URL(`http://x/api2/harmony/code?${query}`))
   const root = encodeURIComponent(codeFixture)
   const tree = ask(`op=tree&root=${root}`)
   assert.equal(tree.status, 200)
@@ -1906,7 +1906,7 @@ await checkAsync('settings view and route never expose a secret', async () => {
     const routes = createSettingsRoutes()
     assert.equal(routes.length, 2)
     for (const route of routes) {
-      assert.equal(route.path, '/api/harmony/settings')
+      assert.equal(route.path, '/api2/harmony/settings')
       assert.equal(route.requestBody, 'buffered', 'DSH 0.2.2 rejects routes without a body mode')
     }
     const index = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
@@ -1930,7 +1930,7 @@ check('saved preferences fill only what the call left empty', () => {
 })
 check('client ships a settings section that saves the same preferences', () => {
   const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
-  assert.match(source, /const SETTINGS_API = '\/api\/harmony\/settings'/, 'the page talks to the settings route')
+  assert.match(source, /const SETTINGS_API = '\/api2\/harmony\/settings'/, 'the page talks to the settings route')
   assert.match(source, /name: 'settings\.section'/, 'it is a settings row, not another panel')
   assert.match(source, /id: 'harmony-settings'/, 'stable id so the row survives reloads')
   assert.match(source, /method: 'POST'/, 'the page can write')
@@ -2232,8 +2232,8 @@ check('树路由按显式→记住→唯一台挑选设备', () => {
 check('树路由带 requestBody 且有读与点击两条', () => {
   const routes = createTreeRoutes()
   assert.equal(routes.length, 2)
-  const read = routes.find((route) => route.path === '/api/harmony/tree')
-  const tap = routes.find((route) => route.path === '/api/harmony/tree/tap')
+  const read = routes.find((route) => route.path === '/api2/harmony/tree')
+  const tap = routes.find((route) => route.path === '/api2/harmony/tree/tap')
   assert.equal(read.methods[0], 'GET')
   assert.equal(read.requestBody, 'buffered', '缺 requestBody 的路由在 0.2.2 上会注册失败')
   assert.equal(tap.methods[0], 'POST')
@@ -2246,4 +2246,6 @@ for (const result of results) {
 }
 console.log(`\n${results.length - failed.length}/${results.length} passed`)
 process.exit(failed.length === 0 ? 0 : 1)
+
+
 

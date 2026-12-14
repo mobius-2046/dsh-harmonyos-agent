@@ -9,18 +9,18 @@ window.__ModuleLoader__.load({
 /** The component-tree tab, beside the log tab. */
 const TREE_ID = 'harmony-tree'
 /** Host route that dumps the device UI tree for the tab. */
-const TREE_API = '/api/harmony/tree'
-    const CODES_API = '/api/harmony/code'
+const TREE_API = '/api2/harmony/tree'
+    const CODES_API = '/api2/harmony/code'
     /** Preferences route registered by lib/settingsroutes.js. */
-    const SETTINGS_API = '/api/harmony/settings'
+    const SETTINGS_API = '/api2/harmony/settings'
     const CODE_ROOT_KEY = 'harmony.code.root'
     /** Dictionary namespace owned by this plugin. */
     const NS = 'harmonyLogs'
     /** Authenticated Host routes registered by this bundle's index.js. */
-    const DEVICES_API = '/api/harmony/logs/devices'
-    const PREFERRED_API = '/api/harmony/logs/preferred'
-    const PROCESSES_API = '/api/harmony/logs/processes'
-    const LOGS_API = '/api/harmony/logs'
+    const DEVICES_API = '/api2/harmony/logs/devices'
+    const PREFERRED_API = '/api2/harmony/logs/preferred'
+    const PROCESSES_API = '/api2/harmony/logs/processes'
+    const LOGS_API = '/api2/harmony/logs'
     /** Levels in hilog order, weakest first. DevEco labels them Debug..Fatal. */
     const LEVELS = ['D', 'I', 'W', 'E', 'F']
     const LEVEL_LABELS = { D: 'Debug', I: 'Info', W: 'Warn', E: 'Error', F: 'Fatal' }
@@ -3033,3 +3033,4 @@ const TREE_API = '/api/harmony/tree'
     }
   },
 })
+
