@@ -204,7 +204,9 @@ const TREE_API = '/api2/harmony/tree'
       treeBounds: '坐标',
       treeLoading: '正在读取界面树…',
     treeEmpty: '没有已连接的设备',
-    treeTappable: '可点',
+    treeTappable: '点按手机',
+    treeTapHint: '点击这一行 → 在手机上点按该控件',
+    treeDevice: '设备',
       treeSummary: '{n} 个节点 · 最深 {d} 层',
       treeTruncated: '只显示前 {n} 个',
       treeTapDone: '已点击 {type}',
@@ -382,7 +384,9 @@ const TREE_API = '/api2/harmony/tree'
       treeBounds: 'Bounds',
       treeLoading: 'Reading the component tree…',
     treeEmpty: 'No device attached',
-    treeTappable: 'tap',
+    treeTappable: 'tap phone',
+    treeTapHint: 'Click a row to tap that control on the phone',
+    treeDevice: 'Device',
       treeSummary: '{n} nodes · depth {d}',
       treeTruncated: 'showing the first {n}',
       treeTapDone: 'Tapped {type}',
@@ -795,18 +799,18 @@ const TREE_API = '/api2/harmony/tree'
       '.ht-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
       '.ht-title{font-weight:600;color:var(--dsw-alias-label-primary)}',
       '.ht-device{font-family:ui-monospace,monospace;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.ht-device-select{max-width:150px;padding:2px 4px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:11px}',
       '.ht-toggle{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary)}',
       '.ht-meta{font-size:12px;color:var(--dsw-alias-label-secondary)}',
       '.ht-list{flex:1;overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px}',
       '.ht-list{padding:4px}',
       '.ht-row{display:flex;align-items:center;gap:8px;min-height:26px;padding:1px 8px 1px 2px;border-radius:6px;font-size:12px;cursor:pointer;line-height:1.4}',
       '.ht-row:hover{background:var(--dsw-alias-bg-layer-2)}',
-      '.ht-row-click .ht-type{box-shadow:inset 2px 0 0 var(--dsw-alias-state-success-primary)}',
-      '.ht-guide{flex:none;align-self:stretch;border-left:1px solid var(--dsw-alias-border-l2);margin-left:2px}',
-      '.ht-type{flex:none;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,monospace;font-size:11px;padding:1px 6px;border-radius:4px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1)}',
-      '.ht-type-control{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}',
-      '.ht-type-text{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}',
-      '.ht-type-media{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent)}',
+      '.ht-guide{flex:none;font-family:ui-monospace,monospace;font-size:12px;line-height:1.4;white-space:pre;color:var(--dsw-alias-label-secondary);opacity:.55;user-select:none}',
+      '.ht-type{flex:none;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,monospace;font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid transparent;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1)}',
+      '.ht-type-control{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,transparent)}',
+      '.ht-type-text{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l2)}',
+      '.ht-type-media{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 35%,transparent)}',
       '.ht-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary)}',
       '.ht-mark{flex:none;font-size:10px;color:var(--dsw-alias-state-success-primary);opacity:.85}',
       '.ht-hint{padding:16px;font-size:13px;color:var(--dsw-alias-label-secondary)}',
@@ -1016,12 +1020,15 @@ const TREE_API = '/api2/harmony/tree'
       const [showBounds, setShowBounds] = React.useState(false)
       const [note, setNote] = React.useState('')
       const [busy, setBusy] = React.useState(false)
+      const [device, setDevice] = React.useState('')
 
-      const load = React.useCallback(async () => {
+      const load = React.useCallback(async (target = device) => {
         setState('loading')
         setError('')
         try {
-          const response = await fetch(`${TREE_API}?bounds=${showBounds ? 1 : 0}`)
+          const params = new URLSearchParams({ bounds: showBounds ? '1' : '0' })
+          if (target) params.set('device', target)
+          const response = await fetch(`${TREE_API}?${params.toString()}`)
           const text = await response.text()
           let body = null
           try {
@@ -1038,12 +1045,13 @@ const TREE_API = '/api2/harmony/tree'
           }
           if (!body.ok) throw new Error(typeof body.error === 'string' ? body.error : '读取失败')
           setData(body)
+          if (body.device) setDevice(body.device)
           setState(body.device ? 'ready' : 'empty')
         } catch (failure) {
           setError(String(failure?.message ?? failure))
           setState('error')
         }
-      }, [showBounds])
+      }, [showBounds, device])
 
       React.useEffect(() => { load() }, [load])
 
@@ -1077,7 +1085,18 @@ const TREE_API = '/api2/harmony/tree'
       return h('div', { className: 'ht-root' },
         h('div', { className: 'ht-bar' },
           h('span', { className: 'ht-title' }, t('treeTab')),
-          data?.device ? h('span', { className: 'ht-device' }, data.device) : null,
+          (data?.devices?.length ?? 0) > 1
+            ? h('select', {
+              className: 'ht-device ht-device-select',
+              value: device || data?.device || '',
+              title: t('treeDevice'),
+              onChange: (event) => {
+                const next = event.target.value
+                setDevice(next)
+                load(next)
+              },
+            }, (data.devices ?? []).map((id) => h('option', { key: id, value: id }, id)))
+            : data?.device ? h('span', { className: 'ht-device' }, data.device) : null,
           h('label', { className: 'ht-toggle' },
             h('input', { type: 'checkbox', checked: showBounds, onChange: (event) => setShowBounds(Boolean(event.target.checked)) }),
             t('treeBounds'),
@@ -1103,19 +1122,19 @@ const TREE_API = '/api2/harmony/tree'
           t('treeSummary', { n: data.total, d: data.maxDepth }),
           data.truncated ? ` · ${t('treeTruncated', { n: data.shown })}` : '',
         ) : null,
+        state === 'ready' ? h('div', { className: 'ht-note' }, t('treeTapHint')) : null,
         state === 'ready' ? h('div', { className: 'ht-list' }, rows.map((node, index) => {
-          const depth = Number(node.depth) || 0
           const label = node.text || (node.id ? `#${node.id}` : '')
           return h('div', {
             key: index,
-            className: `ht-row${node.clickable ? ' ht-row-click' : ''}`,
+            className: 'ht-row',
             title: node.bounds ? String(node.bounds) : '',
             onClick: () => tap(node),
           },
-            h('span', { className: 'ht-guide', style: { width: `${depth * 12}px` } }),
+            h('span', { className: 'ht-guide' }, String(node.guide ?? '')),
             h('span', { className: `ht-type ht-type-${treeKind(node.type)}` }, String(node.type ?? 'Node')),
             h('span', { className: 'ht-label' }, label),
-            node.clickable ? h('span', { className: 'ht-mark' }, t('treeTappable')) : null,
+            node.clickable ? h('span', { className: 'ht-mark', title: t('treeTapHint') }, t('treeTappable')) : null,
           )
         })) : null,
       )
