@@ -1053,7 +1053,9 @@ const TREE_API = '/api2/harmony/tree'
       }, [])
 
       const load = React.useCallback(async (target = device) => {
-        setState('loading')
+        // Keep the previous tree visible while refreshing; swapping it for a
+        // "loading" hint on every tap made the panel flash.
+        setState((previous) => (previous === 'ready' ? previous : 'loading'))
         setError('')
         try {
           const params = new URLSearchParams({ bounds: showBounds ? '1' : '0' })
