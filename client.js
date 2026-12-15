@@ -818,7 +818,7 @@ const TREE_API = '/api2/harmony/tree'
       '.ht-hint{padding:16px;font-size:13px;color:var(--dsw-alias-label-secondary)}',
       '.ht-error{color:var(--dsw-alias-state-error-primary)}',
       '.ht-probe{margin-top:6px;font-size:11px;color:var(--dsw-alias-label-secondary);word-break:break-all}',
-      '.ht-note{font-size:12px;color:var(--dsw-alias-label-secondary)}',
+        '.ht-note{font-size:12px;color:var(--dsw-alias-label-secondary);height:18px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}',
     ].join('')
 
     if (typeof document !== 'undefined' && document.getElementById(STYLE_ID) === null) {
@@ -1142,7 +1142,8 @@ const TREE_API = '/api2/harmony/tree'
           ),
           h('button', { className: 'hs-btn', onClick: load, disabled: state === 'loading' || busy }, t('treeRefresh')),
         ),
-        note ? h('div', { className: 'ht-note' }, note) : null,
+        // Fixed-height slot: showing "已点击 X" must not push the tree down.
+        h('div', { className: 'ht-note', title: note || '' }, note || (state === 'ready' ? t('treeTapHint') : '')),
         state === 'loading' ? h('div', { className: 'ht-hint' }, t('treeLoading')) : null,
         state === 'empty' ? h('div', { className: 'ht-hint' },
           data?.message ?? t('treeEmpty'),
@@ -1161,7 +1162,6 @@ const TREE_API = '/api2/harmony/tree'
           t('treeSummary', { n: data.total, d: data.maxDepth }),
           data.truncated ? ` · ${t('treeTruncated', { n: data.shown })}` : '',
         ) : null,
-        state === 'ready' ? h('div', { className: 'ht-note' }, t('treeTapHint')) : null,
         state === 'ready' ? h('div', { className: 'ht-list' }, rows.map((node, index) => {
           const label = node.text || (node.id ? `#${node.id}` : '')
           return h('div', {

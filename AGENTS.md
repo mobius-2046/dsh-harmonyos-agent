@@ -38,14 +38,15 @@
 1. **定位**：一次 `grep` 拿到行号，再 `read` 带 `offset/limit` 读那一段。不要为同一个事实读第二遍。
 2. **改**：`edit` 只改必要的行；改完立刻 `npm run check`（语法 31 个文件 + 自测，约 18 秒，一条命令给结论）。
 3. **验**：分层——只改类型/解析逻辑用 `harmony compile`（约 45 秒）；要设备行为才用 `harmony run`（约 80–100 秒）。真机验证**放后台跑**（`run_in_background`），同时写文档，别干等。
-4. **发**：`npm run ship`（一次调用完成 API 推送 + tag + Release，免去 github.com:443 的重试与三次往返）。
-5. **装**：`remove_bundle` + `install_bundle` 一次调用；客户端改动攒到当晚最后一起重启，不要每改一点就重启一次。
+4. **等用户验证**：改动留在本地，`npm run check` 通过并真机自测后，等用户确认没问题再发；未经确认不递增版本号、不提交推送、不打 tag、不建 Release。
+5. **发**：用户验证通过后，`npm run ship`（一次调用完成 API 推送 + tag + Release，免去 github.com:443 的重试与三次往返）。
+6. **装**：`remove_bundle` + `install_bundle` 一次调用；客户端改动攒到当晚最后一起重启，不要每改一点就重启一次。
 
 超过 15 分钟还没定位到根因，说明假设错了：停下来说明已排除了哪些可能，而不是继续改。
 
 ## 进入实施窗口时
 
-- 一次只发布一个变化（保证每个版本可回滚、CHANGELOG 可读）：改代码 → `npm run check` → 真机 `node scripts/run-action.mjs …` → 递增版本并更新 `CHANGELOG.md` / `README.md` → `remove_bundle` + `install_bundle` → `npm run ship`。做完立刻开始下一条，不必等下一晚。
+- 新功能/修复按「改代码 → `npm run check` → 真机 `node scripts/run-action.mjs …` → 等用户在界面或真机上确认 → 递增版本并更新 `CHANGELOG.md` / `README.md` → `remove_bundle` + `install_bundle` → `npm run ship`」推进。**用户验证通过之前不得推送、打 tag、建 Release、触发 npm 构建或升级版本号**。
 - 文档改动攒一次写完（README、CHANGELOG、roadmap 一起 edit），不要拆成三轮。
 - 真机回归必须用真实设备与真实工程，跑不通就如实写「未验证」，不要把没跑过的写成已验证。
 - 网络不稳时（github.com:443 常见）：push 用 `git -c credential.helper='!/tmp/gh-cred.sh'` 重试，仍不行就用 `%TEMP%\push-docs.mjs` 走 git data API，tag 走 `git/tags` + `git/refs`，Release 走 `%TEMP%\release.sh`。
@@ -61,3 +62,4 @@
 - 不要在白天顺手升级插件或改 `~/.dsh/profiles/desktop/package.json`；真要动 profile 依赖，先在计划里说明原因并等窗口。
 - 不要把内部应用的截图、包名、日志原样放进公开仓库；演示素材用可公开的示例工程。
 - 不要在没有 `npm test` 通过的情况下发布版本。
+- 不要在用户验证通过之前提交远端、打 tag、建 Release 或递增版本号；同一验证周期内的多次调整合并成一次发布，避免频繁触发 npm 构建。
