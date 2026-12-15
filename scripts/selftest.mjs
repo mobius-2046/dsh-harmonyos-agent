@@ -26,7 +26,7 @@ import { hdcPreferencePlan } from '../lib/locate.js'
 import { assertEventually } from '../lib/uiassert.js'
 import { waitUntil } from '../lib/wait.js'
 import { assertUi, uiFingerprint } from '../lib/uiassert.js'
-import { buildUiTree } from '../lib/uitree.js'
+import { buildUiTree, parseBoundsRect } from '../lib/uitree.js'
 import { createTreeRoutes, pickTreeDevice, treeEmptyReason, treeQuery } from '../lib/treeroutes.js'
 import { absoluteMaterials, foreignProfileOwner, inspectCertificate, parseSigningConfigs, pickSignInput, signingReport } from '../lib/signing.js'
 import { acquireBuildLock, activeHvigorProcesses, lockPath, releaseBuildLock } from '../lib/lock.js'
@@ -2232,6 +2232,30 @@ check('组件树可以带 bounds', () => {
   assert.ok(!buildUiTree(tree).lines[0].includes('[1,2]'), '默认不打印坐标')
 })
 
+check('组件树解析坐标、忽略不可见节点、只保留主窗口', () => {
+  assert.deepEqual(parseBoundsRect('[0,75][2340,1080]'), [0, 75, 2340, 1080])
+  assert.deepEqual(parseBoundsRect([1, '2', 3, 4]), [1, 2, 3, 4])
+  assert.equal(parseBoundsRect('oops'), null)
+  const dump = {
+    attributes: { type: '', bounds: '[0,0][2340,1080]' },
+    children: [
+      { attributes: { type: 'root', bundleName: 'com.example', bounds: '[0,75][2340,1080]' }, children: [
+        { attributes: { type: 'Text', text: '可见', bounds: '[1,1][10,10]' } },
+        { attributes: { type: 'Text', text: '隐藏', visible: 'false', bounds: '[1,1][10,10]' } },
+      ] },
+      { attributes: { type: 'root', bundleName: 'com.ohos.systemui', bounds: '[0,0][2340,32]' }, children: [
+        { attributes: { type: 'Text', text: '状态栏', bounds: '[0,0][10,10]' } },
+      ] },
+    ],
+  }
+  const built = buildUiTree(dump)
+  assert.ok(built.nodes.some((node) => node.text === '可见'))
+  assert.ok(!built.nodes.some((node) => node.text === '隐藏'), 'visible=false 不出现')
+  assert.ok(!built.nodes.some((node) => node.text === '状态栏'), '状态栏窗口不混进应用树')
+  const visible = built.nodes.find((node) => node.text === '可见')
+  assert.deepEqual(visible.boundsRect, [1, 1, 10, 10])
+})
+
 check('树路由的查询串按约定解析', () => {
   assert.deepEqual(treeQuery(''), { device: '', maxNodes: 300, bounds: false })
   assert.deepEqual(treeQuery('?device=abc&bounds=1&maxNodes=50'), { device: 'abc', maxNodes: 50, bounds: true })
@@ -2275,4 +2299,3 @@ for (const result of results) {
 }
 console.log(`\n${results.length - failed.length}/${results.length} passed`)
 process.exit(failed.length === 0 ? 0 : 1)
-

@@ -207,6 +207,7 @@ const TREE_API = '/api2/harmony/tree'
     treeTappable: '点按手机',
     treeTapHint: '点击这一行 → 在手机上点按该控件',
     treeDevice: '设备',
+    treeNoBounds: '这个节点没有可用的位置（bounds），无法点按',
       treeSummary: '{n} 个节点 · 最深 {d} 层',
       treeTruncated: '只显示前 {n} 个',
       treeTapDone: '已点击 {type}',
@@ -387,6 +388,7 @@ const TREE_API = '/api2/harmony/tree'
     treeTappable: 'tap phone',
     treeTapHint: 'Click a row to tap that control on the phone',
     treeDevice: 'Device',
+    treeNoBounds: 'This node has no usable bounds; cannot tap it',
       treeSummary: '{n} nodes · depth {d}',
       treeTruncated: 'showing the first {n}',
       treeTapDone: 'Tapped {type}',
@@ -1012,6 +1014,19 @@ const TREE_API = '/api2/harmony/tree'
       return 'plain'
     }
 
+    // The Host sends `bounds` as `[l,t][r,b]` (and `boundsRect` as numbers);
+    // accept either, because a missing parse used to make every row tap a
+    // silent no-op.
+    function treeBounds(node) {
+      const value = node?.boundsRect ?? node?.bounds
+      if (Array.isArray(value)) {
+        const numbers = value.map((item) => Number(item))
+        if (numbers.length === 4 && numbers.every((item) => Number.isFinite(item))) return numbers
+      }
+      const match = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(String(value ?? ''))
+      return match ? match.slice(1).map(Number) : null
+    }
+
     function TreePage(props) {
       const t = React.useMemo(() => translator(props.t), [props.t])
       const [state, setState] = React.useState('loading')
@@ -1021,6 +1036,21 @@ const TREE_API = '/api2/harmony/tree'
       const [note, setNote] = React.useState('')
       const [busy, setBusy] = React.useState(false)
       const [device, setDevice] = React.useState('')
+      const [deviceInfo, setDeviceInfo] = React.useState({})
+
+      React.useEffect(() => {
+        let alive = true
+        fetch(`${DEVICES_API}?details=1`, { headers: { accept: 'application/json' } })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((body) => {
+            if (!alive || !Array.isArray(body?.details)) return
+            const map = {}
+            for (const entry of body.details) if (entry?.id) map[entry.id] = entry
+            setDeviceInfo(map)
+          })
+          .catch(() => {})
+        return () => { alive = false }
+      }, [])
 
       const load = React.useCallback(async (target = device) => {
         setState('loading')
@@ -1058,8 +1088,11 @@ const TREE_API = '/api2/harmony/tree'
       // Tapping a row is the point of the tree: read the hierarchy, then act on
       // one node without translating coordinates by hand.
       const tap = React.useCallback(async (node) => {
-        const bounds = Array.isArray(node?.bounds) ? node.bounds.map((value) => Number(value)) : []
-        if (!data?.device || bounds.length < 4) return
+        const bounds = treeBounds(node)
+        if (!data?.device || !bounds) {
+          setNote(t('treeNoBounds'))
+          return
+        }
         const [x1, y1, x2, y2] = bounds
         if (![x1, y1, x2, y2].every((value) => Number.isFinite(value))) return
         setBusy(true)
@@ -1072,7 +1105,7 @@ const TREE_API = '/api2/harmony/tree'
           })
           const body = await response.json().catch(() => null)
           if (!response.ok || !body?.ok) throw new Error(body?.error ?? `HTTP ${response.status}`)
-          setNote(t('treeTapDone', { type: String(node.type ?? '', ) }))
+          setNote(t('treeTapDone', { type: String(node.type ?? '') }))
           window.setTimeout(load, 800)
         } catch (failure) {
           setNote(String(failure?.message ?? failure))
@@ -1095,7 +1128,11 @@ const TREE_API = '/api2/harmony/tree'
                 setDevice(next)
                 load(next)
               },
-            }, (data.devices ?? []).map((id) => h('option', { key: id, value: id }, id)))
+            }, (data.devices ?? []).map((id) => {
+              const info = deviceInfo[id]
+              const label = info?.model ? `${info.model} · ${String(id).slice(-4)}` : id
+              return h('option', { key: id, value: id, title: id }, label)
+            }))
             : data?.device ? h('span', { className: 'ht-device' }, data.device) : null,
           h('label', { className: 'ht-toggle' },
             h('input', { type: 'checkbox', checked: showBounds, onChange: (event) => setShowBounds(Boolean(event.target.checked)) }),
