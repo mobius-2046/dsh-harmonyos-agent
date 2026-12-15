@@ -9,6 +9,8 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, existsSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { Readable } from 'node:stream'
+import { nodeHandlerForRoute } from '../lib/httpadapter.js'
 
 const fsUtimes = (file, ms) => utimesSync(file, new Date(ms), new Date(ms))
 import { isAbsolute, join } from 'node:path'
@@ -2254,6 +2256,30 @@ check('组件树解析坐标、忽略不可见节点、只保留主窗口', () =
   assert.ok(!built.nodes.some((node) => node.text === '状态栏'), '状态栏窗口不混进应用树')
   const visible = built.nodes.find((node) => node.text === '可见')
   assert.deepEqual(visible.boundsRect, [1, 1, 10, 10])
+})
+
+check('POST 路由经 node handler 适配后拿到请求体', async () => {
+  const route = {
+    path: '/x',
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: async (request) => Response.json({ ok: true, echo: await request.json() }),
+  }
+  const handler = nodeHandlerForRoute(route)
+  const req = Readable.from([Buffer.from(JSON.stringify({ a: 1 }))])
+  req.method = 'POST'
+  req.url = '/x'
+  req.headers = { 'content-type': 'application/json' }
+  let status = 0
+  let body = ''
+  const res = {
+    headersSent: false,
+    writeHead(code) { status = code; this.headersSent = true },
+    end(chunk) { body = chunk ? String(chunk) : '' },
+  }
+  await handler(req, res)
+  assert.equal(status, 200)
+  assert.deepEqual(JSON.parse(body), { ok: true, echo: { a: 1 } })
 })
 
 check('树路由的查询串按约定解析', () => {

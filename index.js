@@ -3,6 +3,7 @@ import { createCodeRoutes } from './lib/coderoutes.js'
 import { createLogRoutes } from './lib/hilog.js'
 import { createSettingsRoutes } from './lib/settingsroutes.js'
 import { createTreeRoutes } from './lib/treeroutes.js'
+import { nodeHandlerForRoute } from './lib/httpadapter.js'
 import { harmonyPreset } from './lib/preset.js'
 import { createHarmonyTools } from './lib/tools.js'
 
@@ -279,31 +280,36 @@ export function apply(ctx) {
       try {
         // `register` returns the disposer; `effect` ties it to this fiber so a
         // plugin reload removes the routes instead of stacking duplicates.
+        // The webserver's `resource` routes only answer GET/HEAD (the carrier
+        // checks before reaching the route). POST routes therefore register as
+        // a node `handler`; lib/httpadapter.js adapts one to the other.
+        const resourceOnly = route.methods.every((method) => method === 'GET' || method === 'HEAD')
+        const resource = async (request) => {
+          if (!route.methods.includes(request.method)) {
+            return new Response('method not allowed', {
+              status: 405,
+              headers: { allow: route.methods.join(', ') },
+            })
+          }
+          // The carrier answers a throwing resource with an empty 400, which
+          // tells the reader nothing. Convert the throw into a JSON body so
+          // the page shows the real message instead of a status code.
+          try {
+            return await route.fetch(request)
+          } catch (error) {
+            const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+            warn(error)
+            return new Response(JSON.stringify({ ok: false, error: `${route.path}: ${message}` }), {
+              status: 500,
+              headers: { 'content-type': 'application/json; charset=utf-8' },
+            })
+          }
+        }
         webCtx.effect(() => server.register({
           kind: 'exact',
           path: route.path,
           auth: 'required',
-          resource: async (request) => {
-            if (!route.methods.includes(request.method)) {
-              return new Response('method not allowed', {
-                status: 405,
-                headers: { allow: route.methods.join(', ') },
-              })
-            }
-            // The carrier answers a throwing resource with an empty 400, which
-            // tells the reader nothing. Convert the throw into a JSON body so
-            // the page shows the real message instead of a status code.
-            try {
-              return await route.fetch(request)
-            } catch (error) {
-              const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
-              warn(error)
-              return new Response(JSON.stringify({ ok: false, error: `${route.path}: ${message}` }), {
-                status: 500,
-                headers: { 'content-type': 'application/json; charset=utf-8' },
-              })
-            }
-          },
+          ...(resourceOnly ? { resource } : { handler: nodeHandlerForRoute(route, warn) }),
         }), `harmony: ${route.path}`)
       } catch (error) {
         warn(error)
