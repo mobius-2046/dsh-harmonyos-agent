@@ -3,7 +3,7 @@
 [![version](https://img.shields.io/github/v/release/mobius-2046/dsh-harmonyos-agent?label=version)](https://github.com/mobius-2046/dsh-harmonyos-agent/releases)
 [![license](https://img.shields.io/github/license/mobius-2046/dsh-harmonyos-agent)](LICENSE)
 [![platform](https://img.shields.io/badge/platform-Windows-0078D6)](#边界)
-[![actions](https://img.shields.io/badge/harmony%20actions-19-2f6fed)](#十五个动作)
+[![actions](https://img.shields.io/badge/harmony%20actions-20-2f6fed)](#二十个动作)
 
 把「改 ArkTS → 等编译 → 装真机 → 翻 hilog → 再改」这条循环，变成一句话交代：agent 自己跑完，并把证据（编译结论、安装结果、启动画面、日志）摆回你面前。
 
@@ -46,6 +46,10 @@ dsh plugin --profile desktop add dsh-harmonyos-agent
 # 3. 新建会话，预设选择器里选 HarmonyOS
 ```
 
+### macOS 上安装（当前版本还不支持）
+
+这一版只在 Windows 上验证过，macOS 上装上去也用不起来：预设写死了启用 `tool-pwsh` 而不是 `tool-bash`；DevEco Studio 的路径发现、`hdc` 服务监控与外部 hvigor 构建检测只实现了 Windows 版本；也从未在 macOS 上跑过构建与真机回归。在 macOS 支持交付并验证前，请不要把它用于真实工程。支持计划与验收方式见 [docs/roadmap.md](docs/roadmap.md) 的「macOS 支持」一节。
+
 ![预设选择器里的 HarmonyOS 卡片](docs/preset-card.png)
 
 然后第一句话可以是：
@@ -63,9 +67,9 @@ dsh plugin --profile desktop add dsh-harmonyos-agent
 | 预设 `harmony` | 与官方 `standard` 同源的编码工具面，人格换成鸿蒙专家；运行时注册，不占用官方预设位 |
 | 命令 | `/build`（plan 停在半路时直接开工）、`/mode`（看当前 plan / goal 状态）、`/goal`（要求写清完成判据与验证方式）；`/plan` 是宿主内置 |
 | 技能 | `harmony-project`、`harmony-arkts`、`harmony-build-deploy`、`harmony-ohpm`、`harmony-uiux`（界面评审标准：断点、热区、三态） |
-| 工具 | 一个 `harmony`，十九个动作，见下表 |
-| 日志面板 | 侧边栏 **hilog** 图标 → 全屏日志页：设备切换、级别/进程/关键字过滤、实时跟随、快照与对比 |
-| 组件树页签 | 右侧页签 **组件树**：当前设备的界面层级（缩进树 + 文本/id/可点标记），可刷新、看坐标，点一行就在设备上点该节点（0.80.0，需重启后可见） |
+| 工具 | 一个 `harmony`，二十个动作，见下表 |
+| 日志面板 | 右侧栏 **hilog** 页签（装了 `dsh-better-sidebar` 时进它的标签栏）：设备切换、级别/进程/关键字过滤、实时跟随、快照与对比 |
+| 组件树页签 | 右侧页签 **组件树**：当前设备的界面层级（连接线 + 类型徽标 + 文本/可点标记），可刷新、看坐标、切设备；点一行就在设备上点该节点（0.80.13） |
 | 设备徽标 | 侧边栏左下角的小手机图标：绿色胶囊=在线台数；点开看每台的机型、序列号、API、电量、温度、内存与存储 |
 
 三个模式不是三个 agent，而是同一个会话的三种状态：
@@ -76,7 +80,7 @@ dsh plugin --profile desktop add dsh-harmonyos-agent
 | goal | `/goal <目标>；完成判据：<可观察结果>；验证方式：<命令>` | 持久目标 + 自动续跑；缺判据或验证方式会被拒绝，避免「一轮轮继续」 |
 | build | 关闭 plan 后的默认状态 | 直接改文件并构建验证 |
 
-## 十九个动作（`docs` 多一个 `compat` 子操作）
+## 二十个动作（`docs` 多一个 `compat` 子操作）
 
 | action | 做的事 |
 |---|---|
@@ -85,7 +89,6 @@ dsh plugin --profile desktop add dsh-harmonyos-agent
 | `deps` | `ohpm install --all`：改了 `oh-package.json5` 之后同步依赖 |
 | `project` | 一次读出工程骨架：bundleName 与版本、产品与 API、模块（类型/页数/ability/权限）、签名材料、依赖、产物；`view: "json"` 看全量 |
 | `run` | build → 装包 →（HSP）补依赖 → `aa start` → 抓日志，五段结论；缺 shared 产物时自动补建一次；`matrix` 可按设备分工；plan 模式下拒绝 |
-| `ui op=tree` | 保留组件层级（`Column ├ Row └ Text`），比 `dump` 多出“谁在谁里面”；默认 300 节点、可带坐标 |
 | `reload` | 和 `run` 同一条链路，但构建带 `--hot-compile`：只编增量、跳过大部分装配。示例工程实测 21.4s → 10.6s，改一行 ArkTS 的往返就从“一两分钟”降到十几秒 |
 | `devices` | 列出设备与机型、API、电量、温度、内存、存储 |
 | `deploy` | 装指定 `.hap`，可选拉起；支持多设备 |
@@ -93,20 +96,21 @@ dsh plugin --profile desktop add dsh-harmonyos-agent
 | `screenshot` | 抓设备截图到本地，返回路径与分辨率 |
 | `app` | `op=start/stop/clear/uninstall` 启停、清数据、卸载；`op=query` 查装没装、什么版本（只读） |
 | `doctor` | 一次查完 hdc（版本与运行中的服务是否同一个二进制）/ 设备 / SDK / hvigorw / 签名 / shared 产物 / ohpm；`fix: true` 时顺手修三类验得出的问题 |
-| `doctor` 失败行 | 追加「找过：…」，列出每个候选路径与是否存在（`explainResolution`） |
-| 失败摘要 | `run` 失败时先给「失败要点」（阶段/产物/设备/首个错误/下一步），完整输出落在 `%TEMP%\dsh-harmony-failures\*.md` |
-| 设置页 · 日志组 | 默认抓取窗口、默认视图、**设备徽标刷新频率**（5–300 秒）、**只看该应用的进程**、**面板行数上限**（100–2000） |
-| 设置页 · 智能默认 | 点「智能默认」按当前机器填出**工程目录 / SDK 目录 / hvigor 缓存策略**，只填你还没设置过的项 |
-| `doctor` 自身三行 | `偏好文件` / `文档索引`（几篇→几行、建库时间）/ `插件版本`（含 `engines.dsh` 要求） |
 | `sign` | 核对签名材料与证书有效期；`op=verify` 验已有签名；`op=rebuild` 让 hvigor 重签一次 |
-| `ui` | `dump` 读控件树；`find` 只查不点；`wait` 等文字出现/消失；`assert` 断言界面（文字、个数、指纹），`device=all` 逐台跑出一张表；`tap`/`input`/`key`/`swipe` 操作 |
+| `ui` | `dump` 读控件树；`tree` 保留组件层级（`Column ├ Row └ Text`，默认 300 节点、可带坐标）；`find` 只查不点；`wait` 等文字出现/消失；`assert` 断言界面（文字、个数、指纹），`device=all` 逐台跑出一张表；`tap`/`input`/`key`/`swipe` 操作 |
 | `file` | `op=pull` 拉回、`op=send` 推上去；`op=ls` 列目录、`op=cat` 读文本开头、`op=du` 算目录大小（这三个只读，plan 模式下也能用） |
 | `crash` | 读最新 jscrash / cppcrash / appfreeze，解出进程、原因、栈顶帧；`run` 崩溃时会自动附一份，不用你再问一次 |
 | `docs` | 离线文档：`config` 配目录、`locate` 按文件名找页、`search` 查关键词（返回相对路径可直接 `read`）、`read` 读原文、`api` 查接口或模块（`@ohos.x`/`@kit.X`）的 `@since`、`compat` 查工程里的导入有没有超过目标 API |
 | `db` | 看应用自己的 SQLite：`op=list` 列出沙箱里的 `.db`，`op=tables` 一次给表清单、行数与列数，`op=query` 跑一条只读语句（拒一切写操作） |
 | `trace` | 抓一段 `hitrace`：返回事件类型与进程排行，原始 `.ftrace` 留给 perfetto |
 | `web` | 通过 CDP 看应用里的 ArkWeb：`op=list` 列页面、`op=dump` 读精简 DOM、`op=find` 按文字/选择器定位、`op=click` 按文字点（走 CDP，不用换算设备像素）、`op=eval` 跑一条只读表达式。前提是应用调了 `WebviewController.setWebDebuggingAccess(true)`（建议只在 debug 包加） |
-| `web` 失败时 | 设备上没有 `webview_devtools_remote` 套接字会直接说明「应用没开远程调试」，不会含糊地报连接失败 |
+
+同一张工具面里还有一些不占 action 计数的小能力：
+
+- `doctor` 失败行追加「找过：…」，列出每个候选路径与是否存在（`explainResolution`）；`doctor` 自身还有三行：`偏好文件` / `文档索引`（几篇→几行、建库时间）/ `插件版本`（含 `engines.dsh` 要求）。
+- `run` 失败时先给「失败要点」（阶段/产物/设备/首个错误/下一步），完整输出落在系统临时目录的 `dsh-harmony-failures/*.md`（Windows `%TEMP%`，macOS `$TMPDIR`）。
+- 设置页「HarmonyOS」的日志组：默认抓取窗口、默认视图、**设备徽标刷新频率**（5–300 秒）、**只看该应用的进程**、**面板行数上限**（100–2000）；「智能默认」按当前机器填出**工程目录 / SDK 目录 / hvigor 缓存策略**，只填你还没设置过的项。
+- `web` 失败时，设备上没有 `webview_devtools_remote` 套接字会直接说明「应用没开远程调试」，不会含糊地报连接失败。
 
 多台设备有两种写法：`device="all"` 或 `device="a,b"` 设备列表；每台要做不同的事就用 `matrix`：
 
@@ -210,7 +214,7 @@ USB 传 23 个包要一分多钟，中途掉线是常事：插件按设备记住
     harmony file op=cat remote=/data/local/tmp/app.log   # 只读开头 64 KB，用 seconds 改预算
     harmony file op=du remote=/data/log              # 这个目录占多少
 
-这几个 op 只认设备上的绝对路径（`/data/...`），不认 Windows 盘符。路径不存在时会把 `ls`/`head` 自己的报错原样带出来，不会骗你说「是空的」。
+这几个 op 只认设备上的绝对路径（`/data/...`），不认本机盘符。路径不存在时会把 `ls`/`head` 自己的报错原样带出来，不会骗你说「是空的」。
 
 ## 抓一段 trace
 
@@ -218,7 +222,7 @@ USB 传 23 个包要一分多钟，中途掉线是常事：插件按设备记住
 
     harmony trace seconds=2 categories="ace app sched"
 
-返回的是摘要（事件类型排行、进程排行、时间跨度、缓冲区有没有写满），原始文件落在 `%TEMP%/dsh-harmony-trace/` 下，可以直接拖进 perfetto 看火焰图——本插件不做火焰图，只保证「先看一眼」不用开 IDE。
+返回的是摘要（事件类型排行、进程排行、时间跨度、缓冲区有没有写满），原始文件落在系统临时目录的 `dsh-harmony-trace/` 下（Windows `%TEMP%`，macOS `$TMPDIR`），可以直接拖进 perfetto 看火焰图——本插件不做火焰图，只保证「先看一眼」不用开 IDE。
 
 设备上如果 DevEco 的 Profiler 正开着，`hitrace` 会报 `OpenRecording failed, errorCode(1103)`；这个错误会原样转述，并提示关掉 Profiler 或重启设备（这台机器上重启是唯一能恢复的办法）。
 
@@ -230,11 +234,11 @@ USB 传 23 个包要一分多钟，中途掉线是常事：插件按设备记住
     harmony db op=query bundleName=com.example.app remote=/data/app/el2/100/database/com.example.app/entry/rdb/USER.db \
       sql="select * from USER limit 5"
 
-数据库先从设备拉到 `%TEMP%` 再打开（带 `-wal`/`-shm`，读到的是最新状态），打开方式是只读，语句只放行 `SELECT` / `WITH` / `PRAGMA` / `EXPLAIN`——写操作会被直接拒绝，不是靠自觉。应用沙箱里的库通常要 root 设备（`hdc shell id` 看 uid）。
+数据库先从设备拉到系统临时目录（Windows `%TEMP%`，macOS `$TMPDIR`）再打开（带 `-wal`/`-shm`，读到的是最新状态），打开方式是只读，语句只放行 `SELECT` / `WITH` / `PRAGMA` / `EXPLAIN`——写操作会被直接拒绝，不是靠自觉。应用沙箱里的库通常要 root 设备（`hdc shell id` 看 uid）。
 
 ## 看日志与查文档
 
-点侧边栏 **hilog**：选设备 → 灌入最近 120 行 → 实时追加。按级别、进程、关键字过滤都在浏览器里完成，不重连。
+打开右侧栏 **hilog** 页签：选设备 → 按抓取窗口读取日志（面板挂载行数默认 800，缓冲保留最多 4000 行；可在「设置 → HarmonyOS」的日志组调整）→ 实时追加。按级别、进程、关键字过滤都在浏览器里完成，不重连。
 
 装了 [`dsh-better-sidebar`](https://github.com/mobius-2046/dsh-better-sidebar) 的话，同一个日志页还会出现在它的标签栏里，和文件预览、终端并排；没装就走宿主自带的右侧栏，不会两边各出一个「日志」。
 
@@ -245,15 +249,17 @@ USB 传 23 个包要一分多钟，中途掉线是常事：插件按设备记住
 查接口先配一次文档目录（离线，不联网）：
 
 ```text
-harmony  action=docs  op=config  dir=D:\docs-openharmony-6.1-release\zh-cn\application-dev
-harmony  action=docs  op=config  sdk=D:\SDK\Openharmony-6.0\20\ets\api
+harmony  action=docs  op=config  dir=<你的离线文档目录>/zh-cn/application-dev
+harmony  action=docs  op=config  sdk=<你的 SDK 目录>/<API>/ets/api
 ```
+
+上面的 `<...>` 换成你本机的实际路径（Windows 示例：`D:\docs-openharmony-6.1-release\zh-cn\application-dev`）。macOS 版尚未支持，暂不提供 macOS 配置示例。
 
 之后 `docs op=search` / `op=read` / `op=api`。第一次先跑一次 `docs op=index`：它把这批文档解析进 `~/.dsh/dsh-harmony-docs.db`（5,190 篇约 4 秒、63 MB），之后同样的搜索从「扫 5,190 个文件、1–10 秒」变成 12–220 毫秒。没有索引时仍走原来的扫描，并有硬预算（4000 文件 / 64 MB / 10 秒），停下时说清扫了多少、为什么停——「没扫完」不会说成「没有」。
 
 ## 边界
 
-- 只支持 Windows（启用 `tool-pwsh`、关闭 `tool-bash`）。
+- 只支持 Windows（Windows 上预设启用 `tool-pwsh`、关闭 `tool-bash`）；macOS 尚未支持：预设仍启用 pwsh，DevEco Studio 路径发现、`hdc` 服务监控、外部 hvigor 构建检测只实现了 Windows 版本，详见 roadmap 的 macOS 条目。
 - 工程目录必须可写：hvigor 要写 `<project>/.hvigor` 与 `build/`。
 - 签名归工程：`build-profile.json5` 里没配 signingConfigs 就只会出 unsigned，真机装不上。本插件不存密码——配好之后 `hvigorw` 自己签，`sign` 只核对与验签。
 - `run` 的「日志为空」是正常结果，不等于「没有崩溃」。
@@ -278,55 +284,30 @@ harmony  action=docs  op=config  sdk=D:\SDK\Openharmony-6.0\20\ets\api
 
 | 版本 | 主要变化 |
 |---|---|
-| 0.61.2 | 设置页文案改成「该填什么」，保存改成右上角图标按钮 |
-| 0.61.1 | `docs` 的 search/read/api/config 补回 schema 枚举（此前真宿主会拒） |
-| 0.61.0 | 设置页有界面了：三组默认值 + 版本/日志/仓库/问题四个入口 |
-| 0.60.0 | 设置页（Host 侧）：默认工程、hvigor 缓存策略、构建超时、日志窗口与视图；无任何密码字段 |
-| 0.69.0 | 代码页移到右侧标签（左侧入口移除）+ ArkTS 语法高亮：七类 token、跨行块注释、行号与命中行底色 |
-| 0.70.0 | `.ets` 在右侧栏也有 ArkTS 配色（给 dsh-better-sidebar 注册只读查看器，复用同一分词器） |
-| 0.59.x | 日志里的 `文件:行` 可点跳到代码面板；输出统一过一遍 JSON 边界（`undefined` 不再让工具报错） |
-| 0.53.0 | `run` 产物比源码新时跳过构建；HSP 按依赖顺序装；掉线与旧版本残留不再误报 |
-| 0.52.0 | `sign` / `doctor` 会指出签名材料指向另一个 Windows 账号（从别的机器拷来的工程） |
-| 0.38.0 | 只读代码面板：文件树 + 源码 + 按名字找符号 |
-| 0.37.0 | `trace`：抓一段 hitrace 并给摘要，原始文件交 perfetto（不做火焰图） |
-| 0.36.0 | `db`：列应用数据库、跑只读 SQL（拒写操作），真机验证 |
-| 0.35.0 | `file` 加 `ls` / `cat` / `du`：不拉文件也能看目录、读文本开头、算占用（只读，plan 下也可用） |
-| 0.34.0 | `logs` 默认返回摘要（级别计数、重复折叠、错误列表），回答"有没有新错误" |
-| 0.33.0 | `sign` 收敛为 report / verify / rebuild：删掉设置页填密码与凭证库，密码回到工程配置 |
-| 0.32.2 | 适配 DSH 0.2.2：Fetch 路由改在 `ctx.effect` 里注册，面板与设备浮层恢复 |
-| 0.32.1 | 缺 `local.properties` 时 `build` / `doctor` 直接说该建哪个文件 |
-| 0.32.0 | `sign op=sign/verify` 真签名 + 设置页填密码（只存本机） |
-| 0.31.2 | 修：`deploy` / `run` 收到 `D:/...` 形式的路径会装不上（hdc 需要反斜杠） |
-| 0.31.1 | 修：两台设备的 `matrix` 被误判成「设备没连接」 |
-| 0.31.0 | `ui op=assert` 支持 `device=all`，结果为「N/M 台符合预期」+ 每台一行 |
-| 0.51.0 | `hsp: true` 先看 mtime：shared 产物都比源码新就跳过 assembleHsp（约省 4 分钟），`clean: true` 强制重建 |
-| 0.50.0 | `ui op=assert` 可给 `waitMs`：点完按钮等界面稳定再判，避免读到上一屏 |
-| 0.63.0 | 文档检索可先建本地索引（5,190 篇 4 秒，查询 12–220 ms） |
-| 0.62.0 | 日志页接进 `dsh-better-sidebar` 的标签栏（未安装时仍走宿主右栏） |
-| 0.49.0 | hilog 面板可停靠在右侧栏（对话留在中间），全屏入口保留 |
-| 0.48.0 | hdc 复用运行中服务的二进制，避免与 DevEco Studio 26 互相关闭对方的 hdc 服务 |
-| 0.47.0 | 快照对比可先按级别/关键字过滤；快照上限 12 条并加 1.5 MB 字节预算 |
-| 0.46.0 | `ui op=assert matrix="id=登录;id=设置"`：每台设备断言不同的界面；`dumpLayout` 空树自动重试一次 |
-| 0.30.0 | `run` 支持 `matrix`：一条调用里按设备分工，结果是一张表 |
-| 0.29.0 | `app op=query` 查安装状态与版本 |
-| 0.28.0 | 快照可改名、导出 `.log`、单条删除 |
-| 0.27.0 | `ui op=assert` 断言界面：文字、个数、指纹 |
-| 0.26.0 | `doctor fix: true` 修残留构建锁、缺 pnpm wrapper、缺 HSP 产物 |
-| 0.25.0 | `run` 失败按首错归类，给「接下来做什么」 |
-| 0.24.0 | 同一工程同时只跑一个构建 |
-| 0.23.0 | `ui op=wait` 等文字出现或消失 |
-| 0.22.0 | `sign` 核对签名配置与证书有效期 |
-| 0.21.1 | 设备徽标标出「上次使用」并可切换 |
-| 0.21.0 | `doctor` 每项探测限时，超时与「没来得及跑」分开报 |
-| 0.20.0 | 离线文档：`docs` 的 config / search / read / api |
-| 0.19.0 | 错误码处置建议、记住上次设备、`ui op=find` |
-| 0.7.0–0.18.0 | 多设备、plan 守卫、HSP 分层安装、快照对比、截图、`app`、`doctor`、`ui`、`logs` 过滤、`file`、`compile`、`crash`、`/goal`、`deps`、日志按 pid |
+| 0.80.13 | 组件树读取失败显示真实原因（如 `E000004`）并重试 3 次；点击提示行固定高度不再抖动 |
+| 0.80.12 | 组件树刷新保留旧树，消除点击时的整面板闪烁 |
+| 0.80.11 | 修复 POST 路由被宿主 405 拒绝（组件树点击、设置保存、日志清空） |
+| 0.80.10 | 组件树修复 `bounds` 字符串判断，点按手机生效；只保留主窗口；设备下拉框 |
+| 0.80.0 | 右侧新增「组件树」页签：查看层级、点行操作设备、自动刷新 |
+| 0.79.0 | `ui op=tree` 输出组件层级树与结构化节点 |
+| 0.78.0 | 新增 `reload`：`--hot-compile` 增量编译，示例工程 21.4s → 10.6s |
+| 0.77.0 | 设置页「智能默认」；外部 hvigor 构建检测 |
+| 0.76.0 | 设置页日志组：`logsAppOnly` 与 `panelLines` |
+| 0.75.0 | 发布到 npm，包名改为 `dsh-harmonyos-agent` |
+| 0.74.0 | `web` 动作：CDP 读/点 ArkWeb |
+| 0.69.0 | 代码页移到右侧标签 + ArkTS 语法高亮 |
+| 0.63.0 | 文档检索本地索引 |
+| 0.62.0 | 日志页接入 `dsh-better-sidebar` 标签栏 |
+| 0.61.0 | 设置页有界面了：三组默认值 + 版本/日志/仓库/问题入口 |
+| 0.49.0 | hilog 面板可停靠右侧栏 |
+| 0.30.0 | `run` 支持 `matrix`：按设备分工 |
+| 0.7.0–0.29.0 | 多设备、plan 守卫、HSP 分层安装、快照对比、截图、`app`、`doctor`、`ui`、`logs` 过滤、`file`、`compile`、`crash`、`/goal`、`deps`、离线文档 |
 
 完整动机与细节见 [CHANGELOG.md](CHANGELOG.md)，安装包见 [Releases](https://github.com/mobius-2046/dsh-harmonyos-agent/releases)。
 
 ## 怎么确认它没坏
 
-`node scripts/selftest.mjs` 是纯逻辑测试（101 项）：解析、策略、schema 形状、路由约定都在里面，不需要 DevEco、设备或网络，
+`node scripts/selftest.mjs` 是纯逻辑测试（167 项）：解析、策略、schema 形状、路由约定都在里面，不需要 DevEco、设备或网络，
 所以每次 push 都在 GitHub Actions 的 ubuntu / windows × node 20 / 22 上跑一遍。真正需要设备的路径（构建、装机、界面操作）
 不在 CI 里，只能本地跑 `node scripts/run-action.mjs <action>`。
 

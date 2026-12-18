@@ -57,6 +57,23 @@
 
 **A1 已交付（0.78.0）**：`harmony reload` = `run` 的同一条链路 + hvigor `--hot-compile`。示例工程实测 `assembleHap` 21.4s → `--hot-compile` 10.6s；`--watch` 在本机 hvigor 上不会常驻（构建完即退出），所以没有做常驻守护进程，热重载靠“每次调用只编增量”。真机端到端已在 B（`009181a30445c91d`）打通：`reload` 大型工程 `D:\workspace_6\xcommander_7885` 编译 117s（该工程全量构建约 190s）、安装 1 次成功、`aa start` 成功、抓 6s 日志无崩溃，总计 177s。小工程（示例）`--hot-compile` 21.4s → 10.6s。结论：这条链路解决的是“不必等全量装配”，但大工程的增量编译本身仍要两分钟——想再快只能上 A2（HQF 补丁包）。
 
+### C. macOS 支持（2026-12-16 用户提出，待 macOS 环境后再启动开发）
+**状态**：用户 2026-12-16 确认先写入路线图；等用户切换到 macOS 环境后再启动相关开发与验证。在此之前不改运行时代码，README 保持「当前版本不支持 macOS」的说明。
+
+**问题**：README 此前只写了 Windows，但没说清楚 macOS 上为什么不行。实际阻塞点：`lib/preset.js` 写死启用 `tool-pwsh`、关闭 `tool-bash`，macOS 默认没有 pwsh；`lib/locate.js` 的 `devecoRoots()` 只查 Windows 的 `ProgramFiles` / `LOCALAPPDATA`；`lib/hdcwatch.js` 与 `lib/lock.js` 的外部 hvigor 构建检测只在 Windows 实现；`resolveJava()` 只找 `root/jbr/bin/java`；CI 矩阵没有 macOS。
+
+**计划**：
+1. 预设按平台选 shell：`lib/preset.js` 在 darwin 启用 `tool-bash`、关闭 `tool-pwsh`（Windows 保持现状）；人格文案里的 `pwsh` 同步改为按平台说明。
+2. 路径发现：`devecoRoots()` 增加 macOS 候选（`/Applications/DevEco-Studio.app/Contents`、`~/Applications/DevEco-Studio.app/Contents`、`DEVECO_STUDIO_HOME`）；在真实 macOS 上核对 app bundle 内 `tools/hvigor/bin/hvigorw`、`tools/ohpm/bin/ohpm`、SDK `toolchains/hdc`、`jbr/Contents/Home/bin/java` 的实际相对路径后写入候选，并保留 PATH 中的 `hdc` 兜底。
+3. 进程观测：`lib/lock.js` 的 `activeHvigorProcesses()` 在 darwin 用 `ps -axo pid=,etime=,command=` 识别 hvigor/java 构建进程；`hdcwatch` 先保持 `supported:false` 并把 doctor 文案改成「此平台暂不支持」，后续再补 macOS 实现。
+4. 脚本执行：确认 `lib/exec.js` 直接 spawn POSIX 脚本时对无执行位文件的处理（必要时用 `/bin/sh` 运行 `hvigorw` / `ohpm`）；统一用 `os.homedir()`。
+5. CI 的 `selftest.yml` 矩阵增加 `macos-latest` × node 20/22；纯逻辑自测补平台分支（shell 选择、路径候选、`ps` 输出解析）。
+6. 交付并真机验证后，README 增加 macOS 安装步骤与限制说明；在那之前 README 只写「不支持 + 计划」。
+
+**验收方式**：真实 macOS 上 `dsh plugin --profile desktop add dsh-harmonyos-agent` 后，`harmony doctor` 能找到 hdc / hvigorw / SDK；示例工程 `harmony build` / `run` 跑通并抓到日志；`harmony ui op=tree` 可用；`selftest` 在 macOS CI 绿；Windows 上 `npm test` 不退化。
+
+**改动面**：`lib/preset.js`、`lib/locate.js`、`lib/lock.js`、`lib/hdcwatch.js`、`lib/exec.js`、`.github/workflows/selftest.yml`、`README.md`，约 200–350 行。
+
 ### 1. 并发构建防护（0.24.0 已交付本工具自身的锁）
 DevEco 开着构建时，hvigor 抢同一份 `.hvigor/outputs/build-logs/build.log`，报 `EBUSY`，随后是一串误导性的 `getName` 报错，错误冒到签名阶段才显现。自己发两个构建（`build` 与 `run` 并行）也会互相踩。
 已做：`<工程>/.hvigor/dsh-harmony.build.lock` 抢锁，第二个构建立即返回持有者与已持有时长；pid 已退出或超过 30 分钟视为残留并接管；`finally` 释放。
