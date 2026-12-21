@@ -26,6 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
       - name: Upgrade npm to a version that supports trusted publishing
         run: npm install --global npm@^11.5.1
       - name: Check the tag matches package.json
@@ -44,8 +45,8 @@ jobs:
       - name: Run the test suite before publishing
         run: node scripts/selftest.mjs
       - name: Publish
-        # Use OIDC / trusted publishing only. A stale NPM_TOKEN secret made npm
-        # attempt token auth and fail with 404 on PUT; without NODE_AUTH_TOKEN
-        # npm authenticates through the trusted publisher configured for this
-        # repository and workflow file.
+        # Trusted Publisher requires an interactive 2FA setup, which is why the
+        # publish path uses a granular NPM_TOKEN with "bypass 2FA" enabled.
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --provenance --access public
