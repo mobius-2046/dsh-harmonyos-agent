@@ -34,7 +34,7 @@
 
 ## 一分钟上手
 
-前置：Windows、dsh `>=0.2.1-rc.5`、DevEco Studio 6.x（提供 `hvigorw` 和 `hdc`）、设备已连上 `hdc list targets`。
+前置：Windows、dsh `>=0.3.0-rc.1`、DevEco Studio 6.x（提供 `hvigorw` 和 `hdc`）、设备已连上 `hdc list targets`。
 
 ```powershell
 # 1. 安装（npm 上已发布同名包；尚未发布时用本地目录）
@@ -284,6 +284,7 @@ harmony  action=docs  op=config  sdk=<你的 SDK 目录>/<API>/ets/api
 
 | 版本 | 主要变化 |
 |---|---|
+| 0.80.14 | 路由只接受宿主准入：`engines.dsh` 收窄到 `>=0.3.0-rc.1`，删除无鉴权自检路由 `__selfcheck` |
 | 0.80.13 | 组件树读取失败显示真实原因（如 `E000004`）并重试 3 次；点击提示行固定高度不再抖动 |
 | 0.80.12 | 组件树刷新保留旧树，消除点击时的整面板闪烁 |
 | 0.80.11 | 修复 POST 路由被宿主 405 拒绝（组件树点击、设置保存、日志清空） |

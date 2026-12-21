@@ -258,24 +258,6 @@ export function apply(ctx) {
       warn(new Error('webServer.register is unavailable'))
       return
     }
-    // A credential-free probe: it lets a local shell ask "did this bundle's
-    // Host half mount routes at all, and what does the carrier hand over?"
-    // without a browser session. It exposes nothing about the project.
-    try {
-      webCtx.effect(() => server.register({
-        kind: 'exact',
-        path: '/api2/harmony/__selfcheck',
-        auth: 'anonymous',
-        resource: async (request) => new Response(JSON.stringify({
-          ok: true,
-          url: typeof request?.url === 'string' ? request.url : String(request?.url),
-          method: request?.method ?? null,
-        }), { headers: { 'content-type': 'application/json; charset=utf-8' } }),
-      }), 'harmony: selfcheck')
-    } catch (error) {
-      warn(error)
-    }
-
     for (const route of harmonyRoutes()) {
       try {
         // `register` returns the disposer; `effect` ties it to this fiber so a

@@ -948,6 +948,10 @@ check('package.json declares engines.dsh and a semver version', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   assert.match(pkg.version, /^\d+\.\d+\.\d+$/)
   assert.ok(pkg.engines?.dsh, 'engines.dsh missing — an incompatible DSH would load this silently')
+  // DSH 0.2.2 and earlier ignore WebRoute.auth, so admitting them leaves every
+  // panel route without host admission. Keep the plugin on hosts that enforce it.
+  assert.match(pkg.engines.dsh, /^>=\s*0\.3\.0/)
+  assert.ok(!/0\.2\./.test(pkg.engines.dsh), 'engines.dsh must not admit DSH <= 0.2.2')
   assert.equal(pkg.scripts?.test, 'node scripts/selftest.mjs')
 })
 
@@ -1255,6 +1259,7 @@ check('routes are registered inside ctx.effect as webServer resources', () => {
   assert.ok(source.includes("server.register({"), 'routes must be handed to webServer.register')
   assert.ok(source.includes('webCtx.effect(() => server.register({'), 'the disposer must be owned by the fiber effect')
   assert.ok(source.includes("auth: 'required'"), 'panel routes must require an admitted principal')
+  assert.ok(!/auth:\s*['"]anonymous['"]/.test(source), 'no HTTP route may bypass host admission')
   assert.ok(!/connection\.fetch\.register\(/.test(source), 'the connection.fetch path answered 400 on 0.3.0-rc.1')
   assert.ok(!/webCtx\.connection\.fetch\.register\(/.test(source), 'no bare registration left behind')
 })

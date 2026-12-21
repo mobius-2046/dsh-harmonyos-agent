@@ -1,3 +1,9 @@
+## 0.80.14 — 2026-12-21
+
+- 路由全部改走宿主准入：`engines.dsh` 收窄为 `>=0.3.0-rc.1 <0.4.0-0`，不再声明支持 0.2.1/0.2.2（这些宿主会忽略 `WebRoute.auth`，目录审核因此保留「未接入 DSH 路由准入」提示）。
+- 删除无鉴权的 `GET /api2/harmony/__selfcheck` 调试路由；面板日志、设置、代码、组件树接口统一为 `auth: 'required'`，由宿主的 `webserver/authorize` 拦截。
+- 自测新增回归：`engines.dsh` 不得放行 0.2.x，`index.js` 不得出现 `auth: 'anonymous'`。
+
 ## 0.80.13 — 2026-12-15
 
 - 组件树读取失败时显示真实原因（如 `E000004：The communication channel is being established.`），并提示解锁手机、重新插拔 USB 或重新允许调试；`dumpLayout` 打印 `[Fail]` 时不再当成成功继续解析，改为重试 3 次后报错。
@@ -914,7 +920,6 @@ matrix: "009180680c438f8f=run;03516892320539=install;0412ab=uninstall"
 ## 0.1.0 — 2026-11-09
 
 - 首个可用版本：`harmony` 预设 + 三份技能。
-
 
 
 
