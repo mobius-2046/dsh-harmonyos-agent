@@ -12,7 +12,7 @@
 
 ### 主线一：改代码 → 看到结果，继续压短
 
-1. **`assembleHap` 只编受影响模块**（在做）：现在 23 个 shared 包每次全量 341 秒；目标是根据产物 mtime 与依赖图只重建变化的那条链。
+1. **`assembleHap` 只编受影响模块**（已交付 0.81.0）：新增 `lib/affected.js` 做模块依赖图 + 产物 mtime 传播；`build` 在 `hsp=true` 时全量 23 个 shared 297s，单个 shared（Settings）变化只重建 1/1 个（22 个复用）131s；HAP 产物新鲜时跳过 assembleHap、受影响子模块部分编译。`npm run check` 169/169；真机工程 `D:\workspace_6\xcommander_7885` 验证。
 2. **`run` 的失败定位**：0.53.0 已能跳过不必要的构建；下一步让失败时直接指到"哪个模块、哪一行、下一步敲什么"。
 3. **崩溃栈符号化**：`crash` 现在只给 `#NN pc` 帧，映射回 `Foo.ets:123`（需要读 symbols 目录，先验可读性）。
 
@@ -32,7 +32,7 @@
 
 ## 进行中 / 下一步
 
-### A. 热重载（用户 2026-12-11 提出，进行中）
+### A. 热重载（用户 2026-12-11 提出，A1 已交付 0.78.0；A2 实验结论不走）
 **问题**：改一个 `.ets` 要走 `run` 全流程（build → install → start → logs），80–100 秒，绝大部分时间花在 hvigor 全量装配和重装 HAP 上。
 
 **DevEco 的入口已查明**（本机 DevEco 26）：`tools/hvigor/hvigor/src/cli/main/cli.js` 有 `--hot-compile` 与 `--hot-reload-build`；插件里有 `hvigor-ohos-plugin/src/tasks/hot-reload-ark-compile.js`、`package-hqf.js`（HQF 补丁包）；`bin/hvigorw.js` 有 `watch`。
@@ -43,7 +43,7 @@
 
 **改动面**：`lib/tools.js` 新增 `reload` 分支（复用 `build()` 的产物发现与 `installOnDevice`），`lib/locate.js` 复用 `resolveHvigorw`；新文件 `lib/watch.js` 管常驻进程与输出增量解析。约 300–400 行。
 
-### B. UI 组件树（用户 2026-12-11 提出，进行中）
+### B. UI 组件树（用户 2026-12-11 提出，已交付：B1 0.79.0；页签 0.80.13）
 **问题**：`ui op=dump` 现在是 uitest 的扁平节点表（type / text / bounds / clickable），看不出层级，面板里也不能点选定位。
 
 **计划**：

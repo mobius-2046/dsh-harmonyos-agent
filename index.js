@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { createCodeRoutes } from './lib/coderoutes.js'
 import { createLogRoutes } from './lib/hilog.js'
 import { createSettingsRoutes } from './lib/settingsroutes.js'
@@ -11,8 +12,9 @@ import { createHarmonyTools } from './lib/tools.js'
  * The HarmonyOS skills shipped with this bundle.
  *
  * Each entry is registered on the Host skill registry as an in-memory
- * ("runtime") skill, so the catalog does not depend on a filesystem path that
- * would break when the checkout moves. The markdown files keep their YAML
+ * ("runtime") skill. Flat skills carry only their body; directory skills
+ * also point `resourceBase` at their shipped directory so relative
+ * references and assets resolve. The markdown files keep their YAML
  * frontmatter so the same directory can later be pointed at by
  * `@deepseek-ai/dsh-skill-filesystem` (customSkillDirs) without edits.
  */
@@ -45,9 +47,9 @@ export const SKILLS = [
     file: './skills/harmony-uiux.md',
     name: 'harmony-uiux',
     description:
-      'ArkUI 界面评审标准：断点与栅格、尺寸与字号、8vp 间距、对比度、40vp 触控热区、加载/空/错误三态，以及用 harmony ui op=dump 量 bounds 的做法。',
+      'ArkUI 界面评审标准：断点与栅格、尺寸与字号、8vp 间距、对比度、40vp 触控热区、加载/空/错误三态，以及用 harmony ui op=dump 量 bounds 的做法。实现窗口沉浸式/响应式布局时按其路由转对应实现技能。',
     whenToUse:
-      '写或评审 ArkUI 界面、用户说界面难用/太挤/字太小、做手机与平板适配，或要判断按钮热区够不够大时。',
+      '写或评审 ArkUI 界面、用户说界面难用/太挤/字太小，或要判断按钮热区够不够大时；做沉浸式/响应式实现时先转 hmos-* 技能。',
   },
   {
     file: './skills/harmony-ohpm.md',
@@ -56,6 +58,24 @@ export const SKILLS = [
       'ohpm dependency management for HarmonyOS: registry configuration, install/lockfile behaviour, workspace and .har/.tgz dependencies, and the fixes for the failures that actually happen.',
     whenToUse:
       'Adding or upgrading a dependency, a missing @ohos/@kit import, ohpm install failures, lockfile or registry problems, or vendored .har packages. 装依赖、ohpm install 失败、找不到包、registry 或 lockfile 冲突时。',
+  },
+  {
+    file: './skills/hmos-window-immersive/SKILL.md',
+    directory: true,
+    name: 'hmos-window-immersive',
+    description:
+      '鸿蒙窗口沉浸式接入（按需加载）：状态栏/导航条显隐、安全区避让（avoidArea 查询与监听）、内容延伸至系统栏/挖孔、系统栏样式、组件级与窗口级沉浸方案选型。',
+    whenToUse:
+      '仅在用户明确提到沉浸式状态栏/全屏、状态栏或导航条显隐、安全区/avoidArea、挖孔避让、系统栏样式、自由窗口标题栏，或需要选组件级/窗口级沉浸方案时加载。普通空页面、静态页面布局不要加载。',
+  },
+  {
+    file: './skills/hmos-multidevice-screen-window-size/SKILL.md',
+    directory: true,
+    name: 'hmos-multidevice-screen-window-size',
+    description:
+      '鸿蒙多设备响应式与自适应布局（按需加载）：断点体系、GridRow/GridCol、重复/分栏/挪移/缩进布局、windowSizeChange、EasyGo 平行视界、应用内分屏、多设备资源与截断溢出修复。',
+    whenToUse:
+      '仅在用户明确需要响应式/自适应布局、断点、分栏、折叠屏/平板/2in1 适配、EasyGo、应用内分屏、窗口尺寸变化监听，或截断/溢出/错位等布局异常修复时加载。普通空页面、静态单页布局不要加载；加载后按技能正文的 DSH 按需读取规则，只读主场景所需的最少参考文档。',
   },
 ]
 
@@ -73,15 +93,21 @@ export const inject = ['skills', 'tools', 'agentPresets']
 
 export function apply(ctx) {
   for (const skill of SKILLS) {
-    const raw = readFileSync(new URL(skill.file, import.meta.url), 'utf8')
+    const filePath = fileURLToPath(new URL(skill.file, import.meta.url))
+    const raw = readFileSync(filePath, 'utf8')
     const content = stripFrontmatter(raw)
-    ctx.effect(() => ctx.skills.register({
+    const registration = {
       name: skill.name,
       description: skill.description,
       whenToUse: skill.whenToUse,
       content,
       source: SOURCE,
-    }))
+      path: filePath,
+    }
+    if (skill.directory) {
+      registration.resourceBase = { kind: 'directory', path: fileURLToPath(new URL('.', new URL(skill.file, import.meta.url))) }
+    }
+    ctx.effect(() => ctx.skills.register(registration))
   }
 
   for (const tool of createHarmonyTools(ctx)) {

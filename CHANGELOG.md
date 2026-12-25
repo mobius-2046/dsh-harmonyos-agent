@@ -1,3 +1,10 @@
+## 0.81.0 — 2026-12-25
+
+- 增量构建：`build` 新增模块依赖图与产物 mtime 传播（`lib/affected.js`），只重建受影响的 shared / HSP 模块；示例工程 23 个 shared 全量构建约 297s，单改 Settings 时 131s（重建 1 个、复用 22 个）；HAP 产物新鲜时跳过 `assembleHap`。
+- 技能：接入官方 `hmos-window-immersive`、`hmos-multidevice-screen-window-size` 与多设备验证文档（MIT，固定上游提交，声明见 `THIRD_PARTY_NOTICES.md`），以目录技能注册并保留 references/assets 供按需读取。
+- 技能提速：两个官方 SKILL.md 精简为按需路由（多设备 19,522→2,933 字符，沉浸式 9,602→3,944 字符）；收紧 `whenToUse` 与 `harmony-uiux` 路由，普通空页面不加载 hmos-* 技能；补充 `Flex.space` / `WaterFlow.columnsGap/rowsGap` 易错类型提示。
+- 文档与自测：README 更新技能说明与发版记录；selftest 170 项，新增增量构建、目录技能、资源体积与路由自检。
+
 ## 0.80.14 — 2026-12-21
 
 - 路由全部改走宿主准入：`engines.dsh` 收窄为 `>=0.3.0-rc.1 <0.4.0-0`，不再声明支持 0.2.1/0.2.2（这些宿主会忽略 `WebRoute.auth`，目录审核因此保留「未接入 DSH 路由准入」提示）。

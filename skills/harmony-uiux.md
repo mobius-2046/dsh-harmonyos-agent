@@ -1,7 +1,7 @@
 ---
 name: harmony-uiux
-description: ArkUI 界面评审与改造的判定标准：断点、尺寸、间距、字号、对比度、触控热区、加载/空/错误三态，以及用 harmony ui op=dump 量取控件 bounds 做热区检查的做法。
-whenToUse: 写或评审 ArkUI 界面、用户说「不好看/太挤/字太小」、要做多设备适配，或需要判断某个按钮热区是否够大时。
+description: ArkUI 界面评审与改造的判定标准：断点、尺寸、间距、字号、对比度、触控热区、加载/空/错误三态，以及用 harmony ui op=dump 量取控件 bounds 做热区检查的做法。仅在明确涉及窗口沉浸式或响应式/自适应布局实现时，才转 hmos-* 技能。
+whenToUse: 写或评审 ArkUI 界面、用户说「不好看/太挤/字太小」、或需要判断某个按钮热区是否够大时；普通空页面/静态页面不需要加载 hmos-* 技能。
 ---
 
 # ArkUI 界面评审
@@ -9,6 +9,15 @@ whenToUse: 写或评审 ArkUI 界面、用户说「不好看/太挤/字太小」
 这套标准用来回答两个问题：这个界面在手机/折叠/平板上是否可用，以及哪里该改。它不规定视觉风格——风格由产品定，这里只管「会不会用坏」。
 
 数值是经验值，最终以离线文档为准：`harmony docs op=search query=布局断点`、`docs op=read path=zh-cn/application-dev/ui/...`。
+
+## 先判断：评审还是实现
+
+本技能只负责「评审标准与验收」，不替代实现指导。只有明确涉及以下实现需求时，才加载对应实现技能（普通空页面/静态页面不要加载）：
+
+- 窗口沉浸式、状态栏/导航条显隐、安全区/avoidArea 查询与监听、挖孔避让、自由窗口标题栏 → `hmos-window-immersive`
+- 响应式/自适应布局、断点、分栏、折叠屏/平板/2in1、`windowSizeChange`、EasyGo 平行视界、应用内分屏、截断/溢出/错位 → `hmos-multidevice-screen-window-size`
+
+实现完成后回到本技能评审：用 `harmony ui op=dump` 量 bounds、检查触控热区/对比度/三态，必要时用 `harmony run` 和截图复核。
 
 ## 一、断点与栅格
 

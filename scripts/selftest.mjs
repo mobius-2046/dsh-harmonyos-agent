@@ -7,7 +7,7 @@
 // changing lib/tools.js.
 
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, existsSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, existsSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
 import { nodeHandlerForRoute } from '../lib/httpadapter.js'
@@ -17,6 +17,7 @@ import { isAbsolute, join } from 'node:path'
 import { apply, SKILLS } from '../index.js'
 import { harmonyPreset } from '../lib/preset.js'
 import { parseJson5Loose, readProjectModel, formatProjectModel } from '../lib/projectmodel.js'
+import { analyzeAffectedModules } from '../lib/affected.js'
 import { createBudget } from '../lib/budget.js'
 import { createLogRoutes, parseHdcTargets } from '../lib/hilog.js'
 import { parseDeviceInfo } from '../lib/deviceinfo.js'
@@ -607,6 +608,8 @@ check('inferTarget reads bundleName and mainElement', () => {
 check('every declared skill file exists with a non-empty body', () => {
   assert.ok(SKILLS.length >= 4)
   assert.ok(SKILLS.some((skill) => skill.name === 'harmony-uiux'), 'harmony-uiux should ship')
+  assert.ok(SKILLS.some((skill) => skill.name === 'hmos-window-immersive' && skill.directory === true), 'hmos-window-immersive should ship as a directory skill')
+  assert.ok(SKILLS.some((skill) => skill.name === 'hmos-multidevice-screen-window-size' && skill.directory === true), 'hmos-multidevice-screen-window-size should ship as a directory skill')
 for (const skill of SKILLS) {
     const raw = readFileSync(new URL(skill.file, new URL('../index.js', import.meta.url)), 'utf8')
     const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
@@ -616,13 +619,55 @@ for (const skill of SKILLS) {
   }
 })
 
+check('directory skills keep their upstream resources and resolve relative links', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.ok(pkg.files.includes('skills'), 'npm package must include nested skill directories')
+  assert.ok(pkg.files.includes('THIRD_PARTY_NOTICES.md'), 'npm package must include the third-party notice')
+  const notice = readFileSync(new URL('../THIRD_PARTY_NOTICES.md', import.meta.url), 'utf8')
+  assert.match(notice, /9915127cd3ff1a39f9c940cb8a69ea090cafab0d/, 'notice pins the upstream commit')
+  assert.match(notice, /Huawei Device Co\., Ltd\./, 'notice keeps the upstream copyright holder')
+
+  for (const name of ['hmos-window-immersive', 'hmos-multidevice-screen-window-size']) {
+    const skillDir = new URL(`../skills/${name}/`, import.meta.url)
+    const entry = readFileSync(new URL('SKILL.md', skillDir), 'utf8')
+    const body = entry.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
+    assert.match(body, /DSH 按需读取规则/, `${name} needs the progressive-reading rule`)
+    assert.doesNotMatch(body, /读取全部资源文件/, `${name} must not force reading every matched resource`)
+    assert.ok(body.length <= 5000, `${name} SKILL.md body is too large for on-demand routing (${body.length} chars)`)
+    if (name === 'hmos-multidevice-screen-window-size') {
+      assert.ok(body.length <= 3500, `${name} SKILL.md should stay a lightweight router (${body.length} chars)`)
+      assert.match(body, /简单任务快路径/, `${name} needs the simple-task fast path`)
+    }
+    const files = []
+    const walk = (dirUrl) => {
+      for (const item of readdirSync(dirUrl, { withFileTypes: true })) {
+        const child = new URL(item.isDirectory() ? `${item.name}/` : item.name, dirUrl)
+        if (item.isDirectory()) walk(child)
+        else if (item.name.endsWith('.md')) files.push(child)
+      }
+    }
+    walk(skillDir)
+    assert.ok(files.length > 1, `${name} should ship its references`)
+    for (const fileUrl of files) {
+      const text = readFileSync(fileUrl, 'utf8')
+      const refs = /(?:\.\.\/|\.\/)?(?:[\w.\-]+\/)*(?:references|assets)\/[\w.\-/\u4e00-\u9fff]+\.(?:md|ets)/g
+      let match
+      while ((match = refs.exec(text))) {
+        assert.ok(existsSync(new URL(match[0], fileUrl)), `${name}: missing ${match[0]} referenced by ${fileUrl.pathname}`)
+      }
+    }
+  }
+  assert.ok(existsSync(new URL('../skills/hmos-multidevice-scenario-entry/references/multi-device-verification.md', import.meta.url)), 'cross-skill verification reference is missing')
+})
+
 check('apply registers /build and /mode, and /build leaves plan mode', () => {
   const commands = []
   const created = []
+  const skills = []
   let planActive = true
   const ctx = {
     effect: (fn) => fn(),
-    skills: { register() {} },
+    skills: { register: (skill) => { skills.push(skill); return () => {} } },
     tools: { register() {} },
     commands: { register: (command) => commands.push(command) },
     planMode: {
@@ -646,6 +691,15 @@ check('apply registers /build and /mode, and /build leaves plan mode', () => {
     inject: (_deps, fn) => fn(ctx),
   }
   apply(ctx)
+  for (const name of ['hmos-window-immersive', 'hmos-multidevice-screen-window-size']) {
+    const skill = skills.find((item) => item.name === name)
+    assert.ok(skill, `${name} must be registered`)
+    assert.ok(skill.content.length > 200, `${name} must carry its body`)
+    assert.equal(skill.resourceBase?.kind, 'directory', `${name} must expose a directory resource base`)
+    assert.ok(skill.resourceBase.path.endsWith(`${name}\\`) || skill.resourceBase.path.endsWith(`${name}/`), `${name} resource base should point at its own directory`)
+    assert.ok(existsSync(join(skill.resourceBase.path, 'SKILL.md')), `${name} resource base must hold SKILL.md`)
+    assert.ok(skill.path.endsWith('SKILL.md'), `${name} keeps its file path`)
+  }
   const build = commands.find((command) => command.name === 'build')
   const mode = commands.find((command) => command.name === 'mode')
   assert.ok(build, '/build is not registered')
@@ -1121,10 +1175,60 @@ check('staleSharedModules names only the modules whose sources moved', () => {
   }
 })
 
+check('affected modules follow the dependency graph and separate HAP from HSP', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-affected-'))
+  try {
+    const future = Date.now() + 60_000
+    const make = (name, type, deps = {}) => {
+      const moduleDir = join(dir, name)
+      mkdirSync(join(moduleDir, 'src/main'), { recursive: true })
+      const moduleJson = join(moduleDir, 'src/main/module.json5')
+      writeFileSync(moduleJson, JSON.stringify({ module: { name, type } }))
+      writeFileSync(join(moduleDir, 'oh-package.json5'), JSON.stringify({ name, dependencies: deps }))
+      const outputDir = join(moduleDir, 'build/default/outputs/default')
+      mkdirSync(outputDir, { recursive: true })
+      const artifact = join(outputDir, `${name}-default-signed.${type === 'shared' ? 'hsp' : 'hap'}`)
+      writeFileSync(artifact, 'artifact')
+      fsUtimes(artifact, future)
+      return { moduleDir, moduleJson, artifact }
+    }
+    const entry = make('entry', 'entry', { common: 'file:../common' })
+    const common = make('common', 'shared')
+    const dep = make('dep', 'shared', { common: 'file:../common' })
+    const other = make('other', 'shared')
+    writeFileSync(join(dir, 'build-profile.json5'), JSON.stringify({
+      app: { products: [{ name: 'default' }] },
+      modules: [
+        { name: 'entry', srcPath: './entry', targets: [{ name: 'default' }] },
+        { name: 'common', srcPath: './common', targets: [{ name: 'default' }] },
+        { name: 'dep', srcPath: './dep', targets: [{ name: 'default' }] },
+        { name: 'other', srcPath: './other', targets: [{ name: 'default' }] },
+      ],
+    }))
+    fsUtimes(common.moduleJson, future + 10_000)
+
+    const report = analyzeAffectedModules(dir)
+    assert.deepEqual(report.hsp.stale.map((item) => item.name), ['common', 'dep'], 'changed shared module plus dependents, dependencies first')
+    assert.equal(report.hsp.stale.find((item) => item.name === 'dep').reason, 'dependency-changed')
+    assert.deepEqual(report.hsp.fresh, ['other'])
+    assert.deepEqual(report.hap.stale.map((item) => item.name), ['entry'])
+    assert.equal(report.hap.stale[0].reason, 'dependency-changed')
+
+    rmSync(common.artifact)
+    assert.equal(analyzeAffectedModules(dir).hsp.stale.find((item) => item.name === 'common').reason, 'missing')
+
+    fsUtimes(entry.moduleJson, future + 20_000)
+    const fresh = analyzeAffectedModules(dir)
+    assert.equal(fresh.hap.stale.find((item) => item.name === 'entry').reason, 'source-newer')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 check('build rebuilds only the stale shared modules and reports the count', () => {
   const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
   assert.ok(/staleSharedModules\(projectDir\)/.test(source), 'build consults the stale set')
-  assert.ok(/stale\.stale\.length < stale\.modules/.test(source), 'partial path is guarded by the count')
+  assert.ok(/stale\.stale\.length <= Math\.max\(1, Math\.min\(4, Math\.floor\(stale\.modules \/ 2\)\)\)/.test(source), 'partial path is guarded by the count')
   assert.ok(/只重建了 \$\{done\.length\}/.test(source), 'summary states how many were rebuilt')
 })
 
@@ -1157,6 +1261,13 @@ check('hsp freshness skips a rebuild only when every artifact is newer than its 
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+check('build selects HAP modules through the affected graph', () => {
+  const source = readFileSync(new URL('../lib/tools.js', import.meta.url), 'utf8')
+  assert.ok(/analyzeAffectedModules\(projectDir\)/.test(source), 'build reads the dependency graph')
+  assert.ok(/HAP 产物：已是最新/.test(source), 'build reports reused HAP modules')
+  assert.ok(/const affected = incremental \? analyzeAffectedModules\(projectDir\) : null/.test(source), 'explicit module / clean / fastCompile bypass incremental selection')
 })
 
 check('build lock refuses a live holder and reclaims a dead one', () => {

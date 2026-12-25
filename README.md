@@ -66,7 +66,7 @@ dsh plugin --profile desktop add dsh-harmonyos-agent
 |---|---|
 | 预设 `harmony` | 与官方 `standard` 同源的编码工具面，人格换成鸿蒙专家；运行时注册，不占用官方预设位 |
 | 命令 | `/build`（plan 停在半路时直接开工）、`/mode`（看当前 plan / goal 状态）、`/goal`（要求写清完成判据与验证方式）；`/plan` 是宿主内置 |
-| 技能 | `harmony-project`、`harmony-arkts`、`harmony-build-deploy`、`harmony-ohpm`、`harmony-uiux`（界面评审标准：断点、热区、三态） |
+| 技能 | 基础技能：`harmony-project`、`harmony-arkts`、`harmony-build-deploy`、`harmony-ohpm`、`harmony-uiux`（界面评审标准：断点、热区、三态）；接入官方实现技能：`hmos-window-immersive`（窗口沉浸式/安全区/系统栏）、`hmos-multidevice-screen-window-size`（响应式/自适应/分栏/EasyGo/截断溢出）。`harmony-uiux` 负责评审，只有明确涉及沉浸式或响应式/自适应实现时才路由到对应 hmos-* 技能；普通空页面/静态页面不加载它们。两个 hmos-* 技能的 `SKILL.md` 已精简为轻量路由并采用按需读取规则（只读主场景所需的一份 reference，不预读全部 references/assets，简单任务走快路径）；详细文档仍保留在 `references/` 与 `assets/`。来源见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)（MIT，固定提交） |
 | 工具 | 一个 `harmony`，二十个动作，见下表 |
 | 日志面板 | 右侧栏 **hilog** 页签（装了 `dsh-better-sidebar` 时进它的标签栏）：设备切换、级别/进程/关键字过滤、实时跟随、快照与对比 |
 | 组件树页签 | 右侧页签 **组件树**：当前设备的界面层级（连接线 + 类型徽标 + 文本/可点标记），可刷新、看坐标、切设备；点一行就在设备上点该节点（0.80.13） |
@@ -284,6 +284,7 @@ harmony  action=docs  op=config  sdk=<你的 SDK 目录>/<API>/ets/api
 
 | 版本 | 主要变化 |
 |---|---|
+| 0.81.0 | 增量构建（按模块依赖只重建受影响 shared）；接入两个官方技能并精简为按需加载；技能路由收紧 |
 | 0.80.14 | 路由只接受宿主准入：`engines.dsh` 收窄到 `>=0.3.0-rc.1`，删除无鉴权自检路由 `__selfcheck` |
 | 0.80.13 | 组件树读取失败显示真实原因（如 `E000004`）并重试 3 次；点击提示行固定高度不再抖动 |
 | 0.80.12 | 组件树刷新保留旧树，消除点击时的整面板闪烁 |
@@ -308,7 +309,7 @@ harmony  action=docs  op=config  sdk=<你的 SDK 目录>/<API>/ets/api
 
 ## 怎么确认它没坏
 
-`node scripts/selftest.mjs` 是纯逻辑测试（167 项）：解析、策略、schema 形状、路由约定都在里面，不需要 DevEco、设备或网络，
+`node scripts/selftest.mjs` 是纯逻辑测试（170 项）：解析、策略、schema 形状、路由约定都在里面，不需要 DevEco、设备或网络，
 所以每次 push 都在 GitHub Actions 的 ubuntu / windows × node 20 / 22 上跑一遍。真正需要设备的路径（构建、装机、界面操作）
 不在 CI 里，只能本地跑 `node scripts/run-action.mjs <action>`。
 

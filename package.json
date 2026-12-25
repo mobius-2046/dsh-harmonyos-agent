@@ -1,6 +1,6 @@
 {
   "name": "dsh-harmonyos-agent",
-  "version": "0.80.14",
+  "version": "0.81.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -27,7 +27,8 @@
     "lib/*.js",
     "scripts/*.mjs",
     "cordis.patch.yml",
-    "skills/*.md",
+    "skills",
+    "THIRD_PARTY_NOTICES.md",
     "locale/*.json",
     "icon.svg",
     "README.md"
@@ -54,7 +55,6 @@
     }
   }
 }
-
 
 
 
