@@ -1004,7 +1004,7 @@ check('package.json declares engines.dsh and a semver version', () => {
   assert.ok(pkg.engines?.dsh, 'engines.dsh missing — an incompatible DSH would load this silently')
   // DSH 0.2.2 and earlier ignore WebRoute.auth, so admitting them leaves every
   // panel route without host admission. Keep the plugin on hosts that enforce it.
-  assert.match(pkg.engines.dsh, /^>=\s*0\.3\.0/)
+  assert.match(pkg.engines.dsh, /^\^0\.4\.0-rc\.1$/)
   assert.ok(!/0\.2\./.test(pkg.engines.dsh), 'engines.dsh must not admit DSH <= 0.2.2')
   assert.equal(pkg.scripts?.test, 'node scripts/selftest.mjs')
 })

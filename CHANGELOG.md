@@ -1,3 +1,9 @@
+## 0.81.1 — 2026-12-29
+
+- 兼容 DSH 0.4：`engines.dsh` 改为 `^0.4.0-rc.1`，允许 DSH 0.4.0-rc.1 及后续 0.4.x 加载。
+- 适配 DSH 0.4 预设变化：移除已删除的 `@deepseek-ai/dsh-workflow-ptc`、`@deepseek-ai/dsh-tool-workflow` 两行与 `workflowEngine` 隔离配置。
+- 自测同步版本范围断言，170 项全部通过。
+
 ## 0.81.0 — 2026-12-25
 
 - 增量构建：`build` 新增模块依赖图与产物 mtime 传播（`lib/affected.js`），只重建受影响的 shared / HSP 模块；示例工程 23 个 shared 全量构建约 297s，单改 Settings 时 131s（重建 1 个、复用 22 个）；HAP 产物新鲜时跳过 `assembleHap`。
@@ -927,7 +933,6 @@ matrix: "009180680c438f8f=run;03516892320539=install;0412ab=uninstall"
 ## 0.1.0 — 2026-11-09
 
 - 首个可用版本：`harmony` 预设 + 三份技能。
-
 
 
 

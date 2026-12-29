@@ -1,6 +1,6 @@
 {
   "name": "dsh-harmonyos-agent",
-  "version": "0.81.0",
+  "version": "0.81.1",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -39,7 +39,7 @@
     "ship": "node scripts/ship.mjs"
   },
   "engines": {
-    "dsh": ">=0.3.0-rc.1 <0.4.0-0"
+    "dsh": "^0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {
@@ -55,8 +55,6 @@
     }
   }
 }
-
-
 
 
 
